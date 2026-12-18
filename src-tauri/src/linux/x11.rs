@@ -1,4 +1,4 @@
-//! X11 mode: Path of Exile 2 runs through Proton (Wine) as an X11 client (an XWayland window on a
+//! X11 backend: Path of Exile 2 runs through Proton (Wine) as an X11 client (an XWayland window on a
 //! Wayland desktop). LazyPoe2 runs on the same X server (its windows too: GDK_BACKEND=x11, see
 //! mod.rs), so it can find the game window, see whether it has the focus, read the key state,
 //! press the game's item copy (XTest) and notice a copy (XFixes), as on Windows. Read-only
@@ -7,7 +7,7 @@
 //! Limits of XWayland: the cursor and key state are only seen while an X11 window (the game,
 //! LazyPoe2) is under the cursor or in front, which is where LazyPoe2 needs them. A game run as a
 //! native Wayland client (Proton with PROTON_ENABLE_WAYLAND=1) can't be seen here: that is the
-//! KDE mode's job (kde.rs).
+//! KDE backend's job (kde.rs).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -24,7 +24,7 @@ use x11rb::protocol::xproto::{
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
 
-use super::{Bounds, Rect};
+use super::{RECT as Bounds, Rect};
 
 /// Window titles the game uses.
 const GAME_TITLE: &str = "Path of Exile 2";
@@ -380,16 +380,12 @@ pub fn is_key_down(vk: u16) -> bool {
 }
 
 /// Presses (`up` false) or releases keys, given as Windows virtual-key codes, with XTest: the
-/// window in front gets them as from the keyboard. `gap`: time between two events. Returns how
-/// many were sent.
-pub fn send_keys(events: &[(u16, bool)], gap: Duration) -> usize {
+/// window in front gets them as from the keyboard. Returns how many were sent.
+pub fn send_keys(events: &[(u16, bool)]) -> usize {
     let Some(x) = x() else { return 0 };
     wait_keyboard_free(x);
     let mut sent = 0;
-    for (i, &(vk, up)) in events.iter().enumerate() {
-        if i > 0 && !gap.is_zero() {
-            std::thread::sleep(gap);
-        }
+    for &(vk, up) in events {
         let Some(&code) = keycodes(vk).first() else { continue };
         let kind = if up { xproto::KEY_RELEASE_EVENT } else { xproto::KEY_PRESS_EVENT };
         if x.conn.xtest_fake_input(kind, code, x11rb::CURRENT_TIME, x.root, 0, 0, 0).is_ok() {

@@ -39,7 +39,7 @@ import {
   type CurrencyOutcome,
   type Grade,
 } from "../item/currency";
-import { priceLabel, prices } from "../prices";
+import { priceLabel, prices, valueLabel } from "../prices";
 import { defaultScope, gradeColourOf, hasScores, itemGrades, itemScore, modTypes, rangeLabel, ruleFor, verdict, withRule, type ItemRules, type RuleMode, type RuleRanges } from "../item/item-rules";
 import TierMarks from "./TierMarks.vue";
 import { debugLog, debugState } from "../debug";
@@ -235,6 +235,15 @@ function priceName(p: { currency: { name: string }; grade: Grade; outcome: Curre
   return p.currency.name;
 }
 const priceOf = (name: string) => (props.priceUnits?.length ? priceLabel(name, props.priceUnits) : "");
+/** The ticked omens that work with this currency on this item. */
+const activeOmens = (p: { currency: { id: CurrencyId } }) => omensFor(p.currency.id, itemClass.value).filter((o) => omens.value.includes(o.name));
+/** Cost of one use: the currency and its ticked omens ("" when a price is unknown). */
+function totalCost(p: { currency: { id: CurrencyId; name: string }; grade: Grade; outcome: CurrencyOutcome }): string {
+  const values = prices.snapshot?.values;
+  if (!values || !props.priceUnits?.length) return "";
+  const parts = [priceName(p), ...activeOmens(p).map((o) => o.name)].map((n) => values[n]);
+  return parts.every((v) => v !== undefined) ? valueLabel(parts.reduce((a, b) => a! + b!, 0)!, props.priceUnits) : "";
+}
 
 const slots = computed(() => affixSlots(props.item));
 /** Possible mods in the item's own language (French game, French lines), whatever the interface. */
@@ -802,10 +811,10 @@ onUnmounted(() => headObserver.disconnect());
           </button>
         </span>
       </div>
-      <div v-if="omensFor(p.currency.id).length" class="omens">
+      <div v-if="omensFor(p.currency.id, itemClass).length" class="omens">
         <span class="effect">{{ t("Omens:") }}</span>
         <button
-          v-for="o in omensFor(p.currency.id)"
+          v-for="o in omensFor(p.currency.id, itemClass)"
           :key="o.name"
           class="omen"
           :class="{ active: omens.includes(o.name) }"
@@ -814,9 +823,14 @@ onUnmounted(() => headObserver.disconnect());
         >
           <img :src="o.icon" :alt="o.name" />
         </button>
-        <span v-if="omens.length" class="effect active-omens">{{
-          omensFor(p.currency.id).filter((o) => omens.includes(o.name)).map((o) => gameName(o.name).replace('Omen of ', '')).join(', ')
-        }}</span>
+        <span v-if="activeOmens(p).length" class="effect active-omens"
+          ><template v-for="(o, i) in activeOmens(p)" :key="o.name"
+            >{{ i ? ", " : "" }}{{ gameName(o.name).replace("Omen of ", "") }}<span v-if="priceOf(o.name)" class="price">
+              {{ priceOf(o.name) }}</span
+            ></template
+          ></span
+        >
+        <span v-if="activeOmens(p).length && totalCost(p)" class="total-cost">{{ t("Total: {price}", { price: totalCost(p) }) }}</span>
       </div>
       <p v-if="!p.outcome.error && p.outcome.bone" class="info bone">
         <img :src="p.outcome.bone.icon" alt="" /> {{ t("Use: {bone}", { bone: gameName(p.outcome.bone.name) }) }}
@@ -1124,6 +1138,7 @@ li { display: flex; width: fit-content; max-width: 100%; gap: 0.4em; margin-bott
 .omen.active { border-color: #2fd6a6; background: #10302a; }
 .omen.active img { filter: none; opacity: 1; }
 .active-omens { color: #2fd6a6; }
+.total-cost { margin-left: auto; color: #e8c872; font-weight: 600; }
 .bone img { width: 1.4em; height: 1.4em; vertical-align: middle; }
 .essence-icon { width: 1.2em; height: 1.2em; flex: none; }
 .essence-name { color: #a59d8a; font-size: 0.85em; min-width: 8.5em; padding-top: 0.1em; }

@@ -92,6 +92,8 @@ export interface ModData {
 
 /** Trade stat ids of one stat text, without their "explicit.stat_" / "implicit.stat_" prefix. */
 export interface TradeStatIds {
+  /** The other explicit ids of the same text (searched together with "e"). */
+  ex?: string[];
   /** Explicit, and its "(Local)" version (the item's own damage or defence). */
   e?: string;
   el?: string;

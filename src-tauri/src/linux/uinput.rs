@@ -1,4 +1,4 @@
-//! KDE mode: a virtual keyboard (/dev/uinput) that presses the game's item copy (Ctrl + C) and,
+//! KDE backend: a virtual keyboard (/dev/uinput) that presses the game's item copy (Ctrl + C) and,
 //! when turned on, the chat command keys: Wayland has no XTest or SendInput. The compositor
 //! sends its keys to the window in front, the game, like any keyboard's.
 
@@ -79,16 +79,13 @@ fn event(kind: u16, code: u16, value: i32) -> [u8; 24] {
     bytes
 }
 
-/// Presses (`up` false) or releases keys (virtual-key codes), `gap` apart. Returns how many were sent.
-pub fn send(events: &[(u16, bool)], gap: Duration) -> usize {
+/// Presses (`up` false) or releases keys (virtual-key codes), in order. Returns how many were sent.
+pub fn send(events: &[(u16, bool)]) -> usize {
     init();
     let Some(Some(device)) = DEVICE.get() else { return 0 };
     let mut file = device.lock().unwrap_or_else(|e| e.into_inner());
     let mut sent = 0;
-    for (i, &(vk, up)) in events.iter().enumerate() {
-        if i > 0 && !gap.is_zero() {
-            std::thread::sleep(gap);
-        }
+    for &(vk, up) in events {
         let Some(code) = super::evdev::code(vk) else { continue };
         let mut bytes = Vec::with_capacity(48);
         bytes.extend_from_slice(&event(EV_KEY, code, if up { 0 } else { 1 }));
@@ -96,10 +93,8 @@ pub fn send(events: &[(u16, bool)], gap: Duration) -> usize {
         if file.write_all(&bytes).is_ok() {
             sent += 1;
         }
-        // All at once (gap zero): still one report each, a little apart, so none is merged.
-        if gap.is_zero() {
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        // One report each, a little apart, so none is merged.
+        std::thread::sleep(Duration::from_millis(2));
     }
     sent
 }

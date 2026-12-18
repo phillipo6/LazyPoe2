@@ -231,11 +231,16 @@ const BONE_NAME = /(Jawbone|Rib|Collarbone|Cranium|Vertebrae)$/;
 /** Reforging materials (Forgemarks and Bloodvials). */
 const REFORGE_NAME = /^((Crimson|Sanguine|Sovereign) Iron|Crimson (Copper|Leather|Silver)|Sanguar (Resin|Thread|Oil)|(Scarlet|Incurable|Undying) Hide|(Vermilion|Auric|Eternal) Gold|Raw Bloodstone|Bloodvial of \w+)$/;
 
-async function loadIcons(wanted) {
+async function loadTradeStatic() {
   const res = await fetch(TRADE_STATIC, { headers: { "User-Agent": "LazyPoe2/0.1 (data build script)" } });
   if (!res.ok) throw new Error(`trade static data: HTTP ${res.status}`);
+  return (await res.json()).result;
+}
+const tradeStatic = await loadTradeStatic();
+
+function extractIcons(groups, wanted) {
   const icons = {};
-  for (const group of (await res.json()).result) {
+  for (const group of groups) {
     for (const e of group.entries) {
       if (e.image && wanted(e.text)) icons[e.text] = e.image.replace(/^\/gen\/image\//, "");
     }
@@ -247,17 +252,15 @@ async function loadIcons(wanted) {
 // Currency, essences, fragments, soul cores, runes…: the trade site prices them on its exchange,
 // not in the item search. Name -> exchange id ("Lesser Essence of Sorcery" -> "lesser-essence-of-sorcery").
 
-async function loadExchange() {
-  const res = await fetch(TRADE_STATIC, { headers: { "User-Agent": "LazyPoe2/0.1 (data build script)" } });
-  if (!res.ok) throw new Error(`trade static data: HTTP ${res.status}`);
+function extractExchange(groups) {
   const exchange = {};
-  for (const group of (await res.json()).result) {
+  for (const group of groups) {
     for (const e of group.entries) if (e.id && e.text && e.id !== "sep") exchange[e.text] ??= e.id;
   }
   if (Object.keys(exchange).length < 200) throw new Error(`exchange ids look incomplete (${Object.keys(exchange).length})`);
   return exchange;
 }
-const exchange = await loadExchange();
+const exchange = extractExchange(tradeStatic);
 
 // --- Trade site bases -------------------------------------------------------------------------
 // The equipment bases the trade site knows, RePoE's included: a new base (Prospero's Coin) can be
@@ -288,7 +291,7 @@ const omens = Object.fromEntries(
     .filter((b) => b.item_class === "Omen" && b.release_state === "released" && b.name?.startsWith("Omen of"))
     .map((b) => [b.name, cleanMarkup(b.properties?.description ?? "").replace(/\s+/g, " ").trim()]),
 );
-const icons = await loadIcons((name) => name in omens || essences.some((e) => e.name === name) || BONE_NAME.test(name) || REFORGE_NAME.test(name));
+const icons = extractIcons(tradeStatic, (name) => name in omens || essences.some((e) => e.name === name) || BONE_NAME.test(name) || REFORGE_NAME.test(name));
 
 // ---- French: base names, currency names and stat texts, from Exiled Exchange 2's data
 // (MIT licence, https://github.com/Kvan7/Exiled-Exchange-2), itself built from the game and the trade API.
@@ -375,7 +378,10 @@ async function loadTradeStats() {
       const short = e.id.startsWith(`${group.id}.stat_`) ? e.id.slice(group.id.length + 6) : e.id;
       const field = (group.id === "explicit" ? "e" : "i") + (local ? "l" : "");
       trade[key] ??= {};
-      trade[key][field] ??= short; // A few texts have several ids: the first is the common one.
+      // A few texts have several ids ("#% more Spell Damage": three): the first is the common
+      // one, the others are kept too (a unique's line may be one of them), searched as one.
+      if (trade[key][field] === undefined) trade[key][field] = short;
+      else if (field === "e" && trade[key].e !== short) (trade[key].ex ??= []).push(short);
     }
   }
   if (Object.keys(trade).length < 500) throw new Error(`trade stats look incomplete (${Object.keys(trade).length})`);

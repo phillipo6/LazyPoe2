@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.25
+
+- Profile imports only add profiles, never a trade-site login (thanks @mschoenbein).
+- Trade-site login: written through a temporary file; a failed removal is reported.
+- Log file rotated during long sessions; release script stops on the first failed step; Windows checks on pull requests.
+
+## 0.3.24
+
+- Well of Souls: the tier of each option shown beside it on screen (screen read), without checking the item first.
+- Unrevealed Desecrated modifier: the Well of Souls pool for its slot, with Abyssal bones picked.
+- Omens: price of each ticked omen and the total cost; the Abyssal lords' omens hidden where they can't work.
+- Screen read: the most expensive line's price label stands out (colour in Experimental options).
+- Price check: Rarity menu, no rarity filter by default (option: the item's own rarity); stats with several trade ids searched under all of them.
+- Tablets in the item types left out, left out by default.
+- A shortcut key held after a check no longer reaches the game (D moved the character).
+- Options: sticky search bar, off-screen sections not rendered.
+- Mod data: RePoE 1.0.0.5.2 (patch 1.0.0c).
+
 ## 0.3.23
 
 - Reforging: the upgrading materials renamed by patch 1.0.0c (Sanguar Resin, Thread and Oil, formerly Crimson Copper, Leather and Silver), with their icons and exchange ids.

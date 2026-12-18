@@ -8,8 +8,7 @@
 use std::thread::sleep;
 use std::time::Duration;
 
-use crate::vk;
-use crate::win::{self, is_key_down};
+use crate::win::{is_key_down, send_keys, vk};
 
 /// Time for the game to read the pasted text before the clipboard gets the user's text back.
 const PASTE_DELAY: Duration = Duration::from_millis(150);
@@ -47,7 +46,7 @@ pub fn send(command: &str) -> Result<(), String> {
     // All at once, like Exiled Exchange: the game reads them in the same frame or so, and the
     // chat opens and closes before it is drawn. One SendInput call keeps them in order, with no
     // other input in between.
-    let sent = win::send_keys(&inputs, Duration::ZERO);
+    let sent = send_keys(&inputs);
     if sent != inputs.len() {
         return Err(format!("{sent} of {} key events sent", inputs.len()));
     }

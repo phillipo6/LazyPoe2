@@ -51,10 +51,10 @@ const settings = {
     tradeVerdicts: true,
     gradeFrame: (params.get("gradeFrame") ?? "none") as "none",
     scoreFrame: (params.get("scoreFrame") ?? "none") as "none",
-    scoreSkip: params.get("scoreSkip")?.split(",") ?? ["Unique", "Charms", "Life Flasks", "Mana Flasks", "Coins"],
+    scoreSkip: params.get("scoreSkip")?.split(",") ?? ["Unique", "Charms", "Life Flasks", "Mana Flasks", "Coins", "Tablets"],
     weaponSets: (params.get("sets") ?? "swap") as "swap",
     activeSet: Number(params.get("set") ?? 1) as 1,
-    tradeSkip: params.get("tradeSkip")?.split(",") ?? ["Unique", "Charms", "Life Flasks", "Mana Flasks", "Coins"],
+    tradeSkip: params.get("tradeSkip")?.split(",") ?? ["Unique", "Charms", "Life Flasks", "Mana Flasks", "Coins", "Tablets"],
   },
   myGear: params.get("gear")
     ? {
@@ -91,11 +91,13 @@ const settings = {
   screenRead: true,
   screenReadFollow: true,
   screenReadInterval: 2,
+  screenReadBest: true,
+  screenReadBestColor: "#2fd6a6",
   textColors: { currentMods: "#8888ff", possibleMods: "#c9c2ad", canRoll: "#7bc67b", destructive: "#e05a4f", priceBars: "#4f8f7b" },
   defaultCurrencies: (params.get("pick") ?? "").split(",").filter(Boolean),
   currencyMulti: params.get("multi") === "1",
   prices: { enabled: true, league: "", units: (params.get("units") ?? "exalted").split(",") },
-  trade: { sameBase: false, minPercent: 100, saleType: "securable", tickTierMin: 1, tickTier: 2, bestTiers: 2, listings: 10, totals: "both", uniqueTicks: "rolled", alwaysTick: [], startTicks: "settings", account: "" },
+  trade: { sameBase: false, minPercent: 100, saleType: "securable", tickTierMin: 1, tickTier: 2, bestTiers: 2, listings: 10, totals: "both", uniqueTicks: "rolled", alwaysTick: [], startTicks: "settings", account: "", rarityFilter: "none" },
   chatCommands: params.get("chat") === "1",
   altShortcuts: Object.fromEntries(
     ["modCheck", "modCheckSticky", "screenRead", "tradeSearch", "tradeSite", "compare", "hideout", "keepOpen", "closeOverlay", "showWindow"].map((k) => [

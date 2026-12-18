@@ -101,11 +101,45 @@ pub fn merged(current: &Settings, backup: &Backup) -> Result<Settings, String> {
 
 /// Reads a backup file's text.
 pub fn parse(text: &str) -> Result<Backup, String> {
-    let backup: Backup = serde_json::from_str(text).map_err(|_| "This isn't a LazyPoe2 settings file.".to_string())?;
+    let mut backup: Backup = serde_json::from_str(text).map_err(|_| "This isn't a LazyPoe2 settings file.".to_string())?;
     if backup.app != "LazyPoe2" || (backup.kind != "all" && backup.kind != "profiles") {
         return Err("This isn't a LazyPoe2 settings file.".into());
     }
+    if backup.kind == "profiles" {
+        backup.settings = None;
+        backup.poesessid = None;
+    }
     Ok(backup)
+}
+
+/// The POESESSID this backup will actually apply (only full backups with a valid hex session id).
+fn login_to_apply(backup: &Backup) -> Option<&str> {
+    if backup.kind != "all" {
+        return None;
+    }
+    backup.poesessid.as_deref().filter(|id| id.len() >= 16 && id.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// Preview of what applying `backup` over `current` would change.
+pub fn summarize(current: &Settings, backup: &Backup) -> Result<ImportSummary, String> {
+    let profiles = match backup.kind.as_str() {
+        "profiles" => backup.profiles.clone().unwrap_or_default(),
+        _ => merged(current, backup)?.map_check.profiles,
+    };
+    let account = backup.kind == "all"
+        && backup
+            .settings
+            .as_ref()
+            .and_then(|s| s.pointer("/trade/account"))
+            .and_then(|a| a.as_str())
+            .is_some_and(|a| !a.is_empty());
+    Ok(ImportSummary {
+        kind: backup.kind.clone(),
+        version: backup.version.clone(),
+        profiles: profiles.into_iter().map(|p| p.name).collect(),
+        login: login_to_apply(backup).is_some(),
+        account,
+    })
 }
 
 /// Asks where to save, then writes the backup. Returns false when the user cancelled.
@@ -134,17 +168,7 @@ pub async fn import_pick(app: AppHandle, window: WebviewWindow) -> Result<Option
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
     let text = std::fs::read_to_string(&path).map_err(|_| "This file can't be read.".to_string())?;
     let backup = parse(&text)?;
-    let profiles = match &backup.kind[..] {
-        "profiles" => backup.profiles.clone().unwrap_or_default(),
-        _ => merged(&settings::current(&app), &backup)?.map_check.profiles,
-    };
-    let summary = ImportSummary {
-        kind: backup.kind.clone(),
-        version: backup.version.clone(),
-        profiles: profiles.into_iter().map(|p| p.name).collect(),
-        login: backup.poesessid.is_some(),
-        account: backup.settings.as_ref().and_then(|s| s.pointer("/trade/account")).and_then(|a| a.as_str()).is_some_and(|a| !a.is_empty()),
-    };
+    let summary = summarize(&settings::current(&app), &backup)?;
     *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(backup);
     Ok(Some(summary))
 }
@@ -160,8 +184,8 @@ pub fn import_apply(app: AppHandle, apply: bool) -> Result<(), String> {
     }
     let next = merged(&settings::current(&app), &backup)?;
     settings::persist(&app, next)?;
-    if let Some(id) = backup.poesessid.filter(|id| id.len() >= 16 && id.chars().all(|c| c.is_ascii_hexdigit())) {
-        crate::trade_session::store(&app, Some(id))?;
+    if let Some(id) = login_to_apply(&backup) {
+        crate::trade_session::store(&app, Some(id.to_string()))?;
     }
     crate::log::line(format!("Settings imported ({}).", backup.kind));
     Ok(())
@@ -203,5 +227,60 @@ mod tests {
         assert!(parse("{}").is_err());
         assert!(parse("not json").is_err());
         assert!(parse(r#"{"app":"LazyPoe2","kind":"profiles","profiles":[]}"#).is_ok());
+    }
+
+    #[test]
+    fn profiles_backup_strips_login_and_settings() {
+        let json = r#"{
+            "app": "LazyPoe2",
+            "version": "0.3.23",
+            "kind": "profiles",
+            "profiles": [{"name": "Monk"}],
+            "settings": {"language": "fr", "trade": {"account": "Other#9999"}},
+            "poesessid": "0123456789abcdef0123456789abcdef"
+        }"#;
+        let parsed = parse(json).unwrap();
+        assert!(parsed.settings.is_none());
+        assert!(parsed.poesessid.is_none());
+        assert!(login_to_apply(&parsed).is_none());
+
+        let current = Settings::default();
+        let summary = summarize(&current, &parsed).unwrap();
+        assert_eq!(summary.kind, "profiles");
+        assert_eq!(summary.profiles, ["Monk"]);
+        assert!(!summary.login);
+        assert!(!summary.account);
+
+        // Even if constructed directly without parse(), profiles backup never applies a login or account.
+        let direct = Backup {
+            app: "LazyPoe2".into(),
+            kind: "profiles".into(),
+            profiles: Some(vec![profile("Monk")]),
+            settings: Some(serde_json::json!({"trade": {"account": "Other#9999"}})),
+            poesessid: Some("0123456789abcdef0123456789abcdef".into()),
+            ..Default::default()
+        };
+        assert!(login_to_apply(&direct).is_none());
+        let direct_summary = summarize(&current, &direct).unwrap();
+        assert!(!direct_summary.login);
+        assert!(!direct_summary.account);
+    }
+
+    #[test]
+    fn full_backup_summary_matches_applicable_login() {
+        let current = Settings::default();
+        let valid = Backup {
+            app: "LazyPoe2".into(),
+            kind: "all".into(),
+            settings: Some(serde_json::to_value(&current).unwrap()),
+            poesessid: Some("0123456789abcdef0123456789abcdef".into()),
+            ..Default::default()
+        };
+        assert!(login_to_apply(&valid).is_some());
+        assert!(summarize(&current, &valid).unwrap().login);
+
+        let invalid = Backup { poesessid: Some("not-a-valid-hex-id".into()), ..valid };
+        assert!(login_to_apply(&invalid).is_none());
+        assert!(!summarize(&current, &invalid).unwrap().login);
     }
 }

@@ -112,22 +112,13 @@ Get the installer from the [**latest release**](../../releases/latest) (`LazyPoe
 
 ### Linux (Steam / Proton)
 
-LazyPoe2 runs natively on Linux; only the game goes through Proton. Build it from source (see [Building from source](#building-from-source)): `npm run tauri build` makes a `.deb`, an `.rpm` and an AppImage. It works in one of two modes, chosen at startup:
+LazyPoe2 runs natively on Linux; only the game goes through Proton (or Wine). Build it from source (see [Building from source](#building-from-source)): `npm run tauri build` makes a `.deb`, an `.rpm` and an AppImage. It picks one of three backends at startup:
 
-**KDE Plasma on Wayland** (used automatically when `gtk-layer-shell` is installed): works with the game as a native Wayland window (`PROTON_ENABLE_WAYLAND=1`, for HDR and the real resolution) and as an XWayland one.
-- Install `gtk-layer-shell`: the overlay is then drawn above the fullscreen game without taking its focus.
-- A KWin script, loaded and removed by LazyPoe2 itself, tells it where the game is, what's in front and where the mouse is (never other windows' titles). LazyPoe2's keys are held by KWin only while the game is in front.
-- The item copy (Ctrl + C) is pressed by a virtual keyboard: your user needs write access to `/dev/uinput` (many distributions give it to the logged-in user; else a udev rule or group).
-- Optional: in the `input` group (`sudo usermod -aG input $USER`, then log in again), LazyPoe2 can also see held keys and mouse buttons: the keep-open key (Alt), a click outside the overlay closing it, and mouse buttons as shortcuts. Without it, close the overlay by moving the mouse away, with Escape or its close button. Note that any program of your user can then read the keyboard.
-- Screen reading takes its screenshot with Spectacle.
-- The overlay can't be dragged in this mode (Wayland doesn't let it): it opens beside the game's side panel.
+- **Hyprland** (0.55 or later): everything through Hyprland's own IPC.
+- **KDE Plasma on Wayland** (with `gtk-layer-shell` installed): a KWin script, KWin shortcuts and a virtual keyboard; works with the game as a native Wayland window (`PROTON_ENABLE_WAYLAND=1`) or an XWayland one.
+- **X11** (any other desktop): the game must be an X11/XWayland window (Proton's default).
 
-**X11** (any other desktop, or `LAZYPOE2_BACKEND=x11`): the game must be an X11 window (Proton's default, XWayland on a Wayland desktop; not `PROTON_ENABLE_WAYLAND=1`). LazyPoe2 puts its own windows on the same X server (it sets `GDK_BACKEND=x11` itself), so the overlay can sit over the game without taking its focus. Under Wayland, the hot corner and the "open the window" key only react while an X11 window is in front or under the mouse; some tiling compositors need a rule to keep the `LazyPoe2 Overlay` windows floating and above.
-
-Both modes:
-- **Screen reading** (Alt + B) uses [Tesseract](https://github.com/tesseract-ocr/tesseract): install `tesseract` and its English data (`tesseract-data-eng` on Arch, `tesseract-ocr-eng` on Debian/Ubuntu).
-- The trade-site login is kept in a file only your user can read (`~/.config/com.lazypoe2.app/trade-login.bin`, permissions 600), not encrypted as with Windows' DPAPI.
-- Options → About → "Copy diagnostic info" says which mode runs and what it found.
+Requirements, what each backend can and can't do, and troubleshooting: **[LINUX.md](LINUX.md)**.
 
 ## Getting started
 
@@ -168,7 +159,7 @@ Never post your e-mail or payment details in a public issue: if your code doesn'
 
 ## Building from source
 
-Needs [Node.js](https://nodejs.org/) and [Rust](https://rustup.rs/). On Linux, also the [Tauri prerequisites](https://tauri.app/start/prerequisites/#linux) (WebKitGTK 4.1, libayatana-appindicator, …) and libxtst.
+Needs [Node.js](https://nodejs.org/) and [Rust](https://rustup.rs/). On Linux, also the [Tauri prerequisites](https://tauri.app/start/prerequisites/#linux) (WebKitGTK 4.1, libayatana-appindicator, …), libxtst, and on Hyprland or KDE `gtk-layer-shell` (see [LINUX.md](LINUX.md)).
 
 ```
 npm install

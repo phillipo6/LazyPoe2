@@ -25,8 +25,11 @@ export interface ScreenMatch {
   roll?: number;
   /** 0 to 1: how close the text read is to the modifier's. */
   score: number;
-  /** Position on screen, for the order. */
+  /** Position on screen: the box of its lines (a label goes at their right). */
+  x: number;
   y: number;
+  width: number;
+  height: number;
 }
 
 /** Numbers, with a "(min-max)" range or a "min-max" pair after them taken as part of them. */
@@ -124,7 +127,10 @@ export function matchScreen(lines: ScreenLine[], families: ModFamily[]): ScreenM
     const parts = read.slice(i, i + best.count);
     parts.forEach((_, k) => used.add(i + k));
     const text = parts.map((p) => p.text).join("\n");
-    found.push({ text, family: best.family, score: best.score, y: parts[0].line.y, ...tierOf(best.family, values(text)) });
+    const x = Math.min(...parts.map((p) => p.line.x));
+    const right = Math.max(...parts.map((p) => p.line.x + p.line.width));
+    const box = { x, y: parts[0].line.y, width: right - x, height: parts[0].line.height };
+    found.push({ text, family: best.family, score: best.score, ...box, ...tierOf(best.family, values(text)) });
   }
   return found;
 }

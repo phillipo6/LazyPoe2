@@ -31,6 +31,13 @@ async function setReadInterval(e: Event) {
   settings.value = next;
 }
 
+async function setBest(patch: Partial<Settings>) {
+  if (!settings.value) return;
+  const next: Settings = { ...settings.value, ...patch };
+  await saveSettings(next);
+  settings.value = next;
+}
+
 async function toggleFollow() {
   if (!settings.value) return;
   const next: Settings = { ...settings.value, screenReadFollow: !settings.value.screenReadFollow };
@@ -90,6 +97,23 @@ onUnmounted(() => unlisten?.());
       </label>
       <span class="help">{{ t("Shorter: prices follow sooner, more processor use (2 s: about an eighth of one core while the labels are shown).") }}</span>
     </div>
+    <label class="check sub" :class="{ off: !settings.screenRead }">
+      <input type="checkbox" :checked="settings.screenReadBest" :disabled="!settings.screenRead" @change="setBest({ screenReadBest: !settings.screenReadBest })" />
+      <span>
+        <span class="name"
+          >{{ t("Highlight the most expensive line") }}
+          <input
+            type="color"
+            class="color"
+            :value="settings.screenReadBestColor || '#2fd6a6'"
+            :disabled="!settings.screenRead || !settings.screenReadBest"
+            :title="t('Colour of the highlight')"
+            @click.stop
+            @change="setBest({ screenReadBestColor: ($event.target as HTMLInputElement).value })"
+        /></span>
+        <span class="help">{{ t("Its price label is drawn in this colour, so the best reward of a list (tome, stash tab…) shows at a glance.") }}</span>
+      </span>
+    </label>
   </section>
 </template>
 
@@ -106,6 +130,7 @@ h2 { font-size: 1.1rem; color: #d8b36a; margin: 0 0 0.4rem; }
 .check.sub { margin-left: 1.6rem; }
 .interval { margin: 0.4rem 0 0 3.2rem; color: #e8e2d0; }
 .interval input { width: 4.5em; margin: 0 0.3em; background: #1e1a15; color: #e8e2d0; border: 1px solid #3a342a; border-radius: 4px; padding: 0.1rem 0.3rem; }
+.color { width: 2.2em; height: 1.4em; margin-left: 0.4em; padding: 0; border: 1px solid #3a342a; background: none; vertical-align: middle; cursor: pointer; }
 .check.off { opacity: 0.5; cursor: default; }
 .name { display: block; color: #e8e2d0; }
 .help { display: block; color: #8a8170; font-size: 0.85em; max-width: 42rem; }

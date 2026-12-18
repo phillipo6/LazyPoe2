@@ -39,7 +39,7 @@ describe("tradeRows", () => {
     const g = (label: string) => gRows.find((r) => r.label.startsWith(label))?.target;
     expect(g("+30 to Evasion Rating")).toEqual({ kind: "stat", id: "rune.stat_53045048" });
     expect(g("+50 to Accuracy Rating")).toEqual({ kind: "stat", id: "rune.stat_803737631" });
-    const bowRunes = rareCrossbow.replace("Item Level: 77\n--------", "Item Level: 77\n--------\n+50 to Accuracy Rating (rune)\n--------");
+    const bowRunes = rareCrossbow.replace(/Item Level: 77\r?\n--------/, "Item Level: 77\n--------\n+50 to Accuracy Rating (rune)\n--------");
     const bRows = tradeRows(parseItem(bowRunes)!, data).rows;
     expect(bRows.find((r) => r.label.startsWith("+50 to Accuracy Rating"))?.target).toEqual({ kind: "stat", id: "rune.stat_691932474" });
   });
@@ -319,5 +319,25 @@ describe("negative values", () => {
     const pick = presetPicks(found, "exact", OPTIONS)[row.key];
     expect(pick.min).toBe(-13);
     expect(pick.max).toBeUndefined();
+  });
+});
+
+describe("rarity filter", () => {
+  const item = parseItem(uniqueBelt)!;
+  const rare = { ...item, rarity: "Rare" as const, name: "" };
+  const found = tradeRows(rare, modData as unknown as ModData);
+  const rarityOf = (rarity?: TradeOptions["rarity"]) =>
+    (tradeQuery(found, {}, { ...DEFAULT_TRADE_OPTIONS, rarity }, rare) as { query: { filters: { type_filters: { filters: { rarity: { option: string } } } } } }).query.filters
+      .type_filters.filters.rarity.option;
+  it("searches the rarity picked, or every rarity but unique", () => {
+    expect(rarityOf("magic")).toBe("magic");
+    expect(rarityOf("any")).toBe("nonunique");
+    expect(rarityOf(undefined)).toBe("nonunique");
+  });
+  it("starts with no rarity filter, or the item's own when the options say so", () => {
+    const magic = { ...rare, rarity: "Magic" as const };
+    const option = (q: object) => (q as { query: { filters: { type_filters: { filters: { rarity: { option: string } } } } } }).query.filters.type_filters.filters.rarity.option;
+    expect(option(tradeSearch(magic, modData as unknown as ModData).query)).toBe("nonunique");
+    expect(option(tradeSearch(magic, modData as unknown as ModData, { rarityFilter: "item" }).query)).toBe("magic");
   });
 });

@@ -18,6 +18,76 @@ export interface ReleaseNotes {
 
 export const RELEASE_NOTES: ReleaseNotes[] = [
   {
+    version: "0.3.25",
+    kind: "fixes",
+    title: { en: "Safer profile imports and trade login", fr: "Import de profils et connexion au trade plus sûrs" },
+    sections: [
+      {
+        items: [
+          {
+            en: "Importing a profiles file now only adds profiles: it can no longer change your trade-site login.",
+            fr: "Importer un fichier de profils ajoute seulement des profils : il ne peut plus modifier votre connexion au site de trade.",
+          },
+          {
+            en: "Trade-site login: a failed save keeps the login saved before, and removing it reports an error instead of failing silently.",
+            fr: "Connexion au site de trade : un enregistrement qui échoue garde la connexion précédente, et sa suppression affiche une erreur au lieu d'échouer sans rien dire.",
+          },
+          {
+            en: "The log file stays small during long sessions.",
+            fr: "Le fichier journal reste petit pendant les longues sessions.",
+          },
+          {
+            en: "Thanks to mschoenbein for these fixes.",
+            fr: "Merci à mschoenbein pour ces corrections.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    version: "0.3.24",
+    kind: "features",
+    title: { en: "Well of Souls tiers on screen, omen costs, rarity filter", fr: "Tiers du Puits des âmes à l'écran, coût des omens, filtre de rareté" },
+    sections: [
+      {
+        items: [
+          {
+            en: "Well of Souls: press the screen read key to see the tier of each of the three options beside it on screen. No need to check the item first: LazyPoe2 reads its base on screen.",
+            fr: "Puits des âmes : avec le raccourci de lecture d'écran, le tier de chacun des trois choix s'affiche à côté sur l'écran. Plus besoin de vérifier l'objet avant : LazyPoe2 lit sa base à l'écran.",
+          },
+          {
+            en: "Unrevealed Desecrated modifier: with Abyssal bones picked, the item lists what the Well of Souls can offer in that slot.",
+            fr: "Modificateur profané non révélé : avec les Os abyssaux sélectionnés, l'objet liste ce que le Puits des âmes peut proposer pour cet emplacement.",
+          },
+          {
+            en: "Omens: each ticked omen shows its price, with the total cost of the currency and its omens.",
+            fr: "Omens : chaque omen coché affiche son prix, avec le coût total de l'orbe et de ses omens.",
+          },
+          {
+            en: "Screen read prices: the most expensive line of a list stands out (on or off, and its colour, in Options → Experimental).",
+            fr: "Prix lus à l'écran : la ligne la plus chère d'une liste est mise en valeur (activable, couleur au choix dans Options → Experimental).",
+          },
+          {
+            en: "Price check: a Rarity menu, as on the trade site. No rarity filter by default; an option can start from the item's own rarity.",
+            fr: "Recherche de prix : un menu Rareté, comme sur le site de trade. Pas de filtre par défaut ; une option permet de partir de la rareté de l'objet.",
+          },
+          {
+            en: "Tablets can be left out of the gear score and the price check, and are by default.",
+            fr: "Les Tablettes peuvent être exclues du score d'équipement et de la recherche de prix, et le sont par défaut.",
+          },
+          {
+            en: "Options: the search bar stays at the top while you scroll, and long pages scroll more smoothly.",
+            fr: "Options : la barre de recherche reste en haut pendant le défilement, et les longues pages défilent plus vite.",
+          },
+          {
+            en: "Fixed: the price check found nothing for some uniques (Sanguine Diviner); holding the shortcut key after a check no longer moves your character; the Abyssal lords' omens are hidden where they can't work.",
+            fr: "Corrigé : la recherche de prix ne trouvait rien pour certains uniques (Sanguine Diviner) ; garder la touche du raccourci enfoncée ne fait plus bouger le personnage ; les omens des seigneurs abyssaux sont masqués là où ils ne marchent pas.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "0.3.23",
     kind: "fixes",
     title: { en: "Patch 1.0.0c: renamed reforging materials", fr: "Patch 1.0.0c : matériaux de reforge renommés" },

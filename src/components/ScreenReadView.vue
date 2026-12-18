@@ -5,7 +5,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { modData } from "../mod-data";
 import { t } from "../i18n";
 import type { ParsedItem } from "../item/parser";
-import { desecratedMods, possibleMods } from "../item/possible-mods";
+import { screenFamilies } from "../item/screen-families";
 import { matchScreen, type ScreenLine } from "../item/screen-read";
 
 const props = defineProps<{ lines: ScreenLine[]; error?: string | null; item: ParsedItem | null }>();
@@ -15,12 +15,7 @@ const emit = defineEmits<{ back: []; layout: [] }>();
  * Every family the item can get: regular and desecrated (a bone's options can be either). Item
  * level not applied: the Well of Souls offered a level 65 Kurgal modifier on an ilvl 61 dagger.
  */
-const families = computed(() => {
-  if (!props.item) return [];
-  const anyLevel = { ...props.item, itemLevel: 100 };
-  const pool = desecratedMods(anyLevel, modData) ?? possibleMods(anyLevel, modData);
-  return pool ? [...pool.prefixes, ...pool.suffixes] : [];
-});
+const families = computed(() => screenFamilies(props.item, props.lines, modData));
 const matches = computed(() => matchScreen(props.lines, families.value));
 const showLines = ref(false);
 
@@ -39,7 +34,7 @@ onMounted(() => nextTick(() => emit("layout")));
       {{ t("Tiers for your last item checked:") }} <strong>{{ item.name || item.baseType }}</strong
       ><template v-if="item.name"> · {{ item.baseType }}</template><template v-if="item.itemLevel"> · ilvl {{ item.itemLevel }}</template>
     </p>
-    <p v-else class="warn">{{ t("Check the item first (mod check), so its tiers are known: then read the screen again.") }}</p>
+    <p v-else-if="!matches.length" class="warn">{{ t("Check the item first (mod check), so its tiers are known: then read the screen again.") }}</p>
     <p v-if="error" class="error">{{ error }}</p>
 
     <ul v-if="matches.length" class="found">

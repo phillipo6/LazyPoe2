@@ -20,6 +20,6 @@ describe("unseenNotes", () => {
     expect(versions(recentNotes("0.4.0", 2, notes))).toEqual(["0.4.0", "0.3.7"]);
   });
   it("has notes for every release, newest first", () => {
-    expect(RELEASE_NOTES[0].version).toBe("0.3.23");
+    expect(RELEASE_NOTES[0].version).toBe("0.3.25");
   });
 });

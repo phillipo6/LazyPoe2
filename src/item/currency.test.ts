@@ -73,6 +73,16 @@ describe("applyCurrency", () => {
     expect(run({ ...gloves, mirrored: true }, "divine").error).toMatch(/Mirrored/);
   });
 
+  it("an Unrevealed Desecrated suffix shows what the Well of Souls can offer for it", () => {
+    const affixes = gloves.mods.filter((m) => m.kind === "suffix");
+    const hidden = { ...affixes[0], kind: "suffix" as const, lines: ["Unrevealed Desecrated Suffix"] };
+    const item = { ...gloves, mods: [hidden, ...gloves.mods.filter((m) => m !== affixes[0])] };
+    const out = applyCurrency(item, possibleMods(item, data)!, "desecrate", "preserved", { desecrated: desecratedMods(item, data), itemClass: "Gloves" });
+    expect(out.error).toBeUndefined();
+    expect(out.prefixes).toBeNull();
+    expect(out.suffixes!.length).toBeGreaterThan(0);
+  });
+
   it("desecrated modifiers block a second desecration and can't be fractured", () => {
     const affixes = gloves.mods.filter((m) => m.kind === "prefix" || m.kind === "suffix");
     const desecrated = { ...affixes[0], qualifier: "Desecrated" };

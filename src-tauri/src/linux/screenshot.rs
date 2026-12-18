@@ -1,14 +1,14 @@
-//! KDE mode: the screen capture for screen reading, by Spectacle (Plasma's screenshot tool,
+//! KDE backend: the screen capture for screen reading, by Spectacle (Plasma's screenshot tool,
 //! which KWin lets take one): the screen under the cursor, without a window or notification.
 //! The part asked for is cut out and brought to KWin's logical pixels, like every position in
-//! this mode.
+//! this backend.
 
 use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use super::{Bounds, Rect};
+use super::{RECT as Bounds, Rect};
 
 /// The last screenshot (width, height, RGBA, its screen), reused for a moment: the price labels
 /// look at their area several times a second, and a screenshot takes Spectacle a few hundred ms.

@@ -1,9 +1,10 @@
 //! Screen reading: one capture of the game window, read with the OCR engine built into
-//! Windows (Windows.Media.Ocr: offline, nothing to install) or, on Linux, with Tesseract (the
-//! `tesseract` command and its English data, from the distribution's packages). Only on the
-//! user's key press; nothing is sent to the game.
+//! Windows (Windows.Media.Ocr: offline, nothing to install); on Linux with tesseract (see
+//! linux/ocr.rs). Only on the user's key press; nothing is sent to the game.
 
 use serde::Serialize;
+#[cfg(windows)]
+use windows::core::{Interface, HSTRING};
 #[cfg(windows)]
 use windows::Globalization::Language;
 #[cfg(windows)]
@@ -14,15 +15,25 @@ use windows::Media::Ocr::OcrEngine;
 use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
 #[cfg(windows)]
 use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap, CreateCompatibleDC,
-    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SRCCOPY, SelectObject,
+    BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject,
+    BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, SRCCOPY,
 };
-#[cfg(windows)]
-use windows::core::{HSTRING, Interface};
 #[cfg(windows)]
 use windows_future::IAsyncOperation;
 
+#[cfg(windows)]
 use crate::win::Rect;
+#[cfg(target_os = "linux")]
+pub use crate::win::ocr::{capture, read};
+
+/// A capture for a key press: never a reused screenshot (Linux KDE reuses one for a moment).
+pub fn capture_fresh(area: crate::win::Rect) -> Result<Image, String> {
+    #[cfg(target_os = "linux")]
+    crate::win::ocr::forget_capture();
+    capture(area)
+}
+#[cfg(all(test, target_os = "linux"))]
+use crate::win::ocr::load;
 
 /// One line of text read, its box in screen pixels.
 #[derive(Clone, Debug, Serialize)]
@@ -41,8 +52,8 @@ pub struct Image {
     pub pixels: Vec<u8>,
 }
 
-/// Copies this part of the screen (what the user sees: the game, under any overlay).
 #[cfg(windows)]
+/// Copies this part of the screen (what the user sees: the game, under any overlay).
 pub fn capture(area: Rect) -> Result<Image, String> {
     let (w, h) = (area.width, area.height);
     if w <= 0 || h <= 0 {
@@ -85,25 +96,8 @@ pub fn capture(area: Rect) -> Result<Image, String> {
     Ok(Image { width: w, height: h, pixels })
 }
 
-/// Copies this part of the game window (on Linux, its own pixels: the overlays aren't in it).
-#[cfg(target_os = "linux")]
-pub fn capture(area: Rect) -> Result<Image, String> {
-    if area.width <= 0 || area.height <= 0 {
-        return Err("Nothing to capture.".into());
-    }
-    let pixels = crate::win::capture_game(area)?;
-    Ok(Image { width: area.width, height: area.height, pixels })
-}
-
-/// A capture for a key press: never a reused screenshot (Linux KDE mode reuses one for a moment).
-pub fn capture_fresh(area: Rect) -> Result<Image, String> {
-    #[cfg(target_os = "linux")]
-    crate::win::forget_capture();
-    capture(area)
-}
-
-/// The OCR engine for the game's language ("en", "fr"), else for the user's languages.
 #[cfg(windows)]
+/// The OCR engine for the game's language ("en", "fr"), else for the user's languages.
 fn engine(language: &str) -> Result<OcrEngine, String> {
     let tags: &[&str] = if language == "fr" { &["fr-FR", "fr"] } else { &["en-US", "en-GB", "en"] };
     for tag in tags {
@@ -114,22 +108,17 @@ fn engine(language: &str) -> Result<OcrEngine, String> {
             return Ok(engine);
         }
     }
-    OcrEngine::TryCreateFromUserProfileLanguages().map_err(|_| {
-        "Windows has no text recognition for your language: add English in Windows' language settings.".to_string()
-    })
+    OcrEngine::TryCreateFromUserProfileLanguages()
+        .map_err(|_| "Windows has no text recognition for your language: add English in Windows' language settings.".to_string())
 }
 
+#[cfg(windows)]
 /// Reads the text in the image. `scale`: the image is enlarged this many times first (small
 /// game text reads better bigger); the boxes are in the original image's pixels, plus `origin`.
-#[cfg(windows)]
 pub fn read(image: &Image, language: &str, scale: u32, origin: (i32, i32)) -> Result<Vec<Line>, String> {
     let max = OcrEngine::MaxImageDimension().unwrap_or(4096) as i32;
     let scale = (scale.max(1) as i32).min((max / image.width.max(image.height)).max(1));
-    let big = if scale > 1 {
-        enlarge(image, scale)
-    } else {
-        Image { width: image.width, height: image.height, pixels: image.pixels.clone() }
-    };
+    let big = if scale > 1 { enlarge(image, scale) } else { Image { width: image.width, height: image.height, pixels: image.pixels.clone() } };
     let bitmap = to_bitmap(&big).map_err(|e| format!("Text recognition failed: {e}"))?;
     let result = engine(language)?
         .RecognizeAsync(&bitmap)
@@ -167,7 +156,8 @@ pub fn read(image: &Image, language: &str, scale: u32, origin: (i32, i32)) -> Re
 /// tome). A line of the second read that overlaps one of the first is left out.
 pub fn read_both(image: &Image, language: &str, scale: u32, origin: (i32, i32)) -> Result<Vec<Line>, String> {
     let mut lines = read(image, language, scale, origin)?;
-    if scale > 1 {
+    // A Windows OCR quirk: tesseract (Linux) reads once.
+    if scale > 1 && cfg!(windows) {
         let more = read(image, language, 1, origin).unwrap_or_default();
         let extra: Vec<Line> = more.into_iter().filter(|m| !lines.iter().any(|l| overlap(l, m))).collect();
         lines.extend(extra);
@@ -184,7 +174,7 @@ fn overlap(a: &Line, b: &Line) -> bool {
 }
 
 /// Each pixel becomes a `scale` × `scale` square.
-fn enlarge(image: &Image, scale: i32) -> Image {
+pub(crate) fn enlarge(image: &Image, scale: i32) -> Image {
     let (w, h) = (image.width * scale, image.height * scale);
     let mut pixels = vec![0u8; (w * h * 4) as usize];
     for y in 0..h {
@@ -199,105 +189,6 @@ fn enlarge(image: &Image, scale: i32) -> Image {
     Image { width: w, height: h, pixels }
 }
 
-/// Tesseract's language for the game's: French data when installed, else English.
-#[cfg(target_os = "linux")]
-fn tesseract_language(language: &str) -> Result<&'static str, String> {
-    use std::sync::OnceLock;
-    static INSTALLED: OnceLock<Result<Vec<String>, String>> = OnceLock::new();
-    let installed = INSTALLED
-        .get_or_init(|| {
-            let out = std::process::Command::new("tesseract").arg("--list-langs").output().map_err(|_| {
-                "Screen reading needs Tesseract: install the tesseract package (and its English data: tesseract-data-eng on Arch, tesseract-ocr-eng on Debian/Ubuntu).".to_string()
-            })?;
-            let text = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
-            Ok(text.lines().skip(1).map(|l| l.trim().to_string()).collect())
-        })
-        .clone()?;
-    let has = |l: &str| installed.iter().any(|i| i == l);
-    if language == "fr" && has("fra") {
-        Ok("fra")
-    } else if has("eng") {
-        Ok("eng")
-    } else {
-        Err("Tesseract has no English data: install tesseract-data-eng (Arch) or tesseract-ocr-eng (Debian/Ubuntu)."
-            .into())
-    }
-}
-
-/// Reads the text in the image with Tesseract. `scale` and `origin` as on Windows.
-#[cfg(target_os = "linux")]
-pub fn read(image: &Image, language: &str, scale: u32, origin: (i32, i32)) -> Result<Vec<Line>, String> {
-    use std::collections::BTreeMap;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-
-    let lang = tesseract_language(language)?;
-    let scale = scale.clamp(1, 4) as i32;
-    let big = if scale > 1 {
-        enlarge(image, scale)
-    } else {
-        Image { width: image.width, height: image.height, pixels: image.pixels.clone() }
-    };
-    // Grey, and dark text on light: game text is light on dark, Tesseract prefers the other way.
-    let mut grey: Vec<u8> = big
-        .pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|&[b, g, r, _]| ((b as u32 * 29 + g as u32 * 150 + r as u32 * 77) >> 8) as u8)
-        .collect();
-    let average = grey.iter().map(|&g| g as u64).sum::<u64>() / grey.len().max(1) as u64;
-    if average < 128 {
-        grey.iter_mut().for_each(|g| *g = 255 - *g);
-    }
-    let mut pgm = format!("P5\n{} {}\n255\n", big.width, big.height).into_bytes();
-    pgm.extend_from_slice(&grey);
-    let file = std::env::temp_dir().join(format!(
-        "lazypoe2-ocr-{}-{}.pgm",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::SeqCst)
-    ));
-    std::fs::write(&file, &pgm).map_err(|e| format!("Text recognition failed: {e}"))?;
-    let output = std::process::Command::new("tesseract").arg(&file).arg("stdout").args(["-l", lang, "tsv"]).output();
-    let _ = std::fs::remove_file(&file);
-    let output = output.map_err(|e| format!("Text recognition failed: tesseract didn't run ({e})"))?;
-    if !output.status.success() {
-        return Err(format!("Text recognition failed: {}", String::from_utf8_lossy(&output.stderr).trim()));
-    }
-
-    // TSV: level page block par line word left top width height conf text; level 5 = a word.
-    // By (page, block, paragraph, line): its words and their box (left, top, right, bottom).
-    type Words = (Vec<String>, i32, i32, i32, i32);
-    let mut lines: BTreeMap<(u32, u32, u32, u32), Words> = BTreeMap::new();
-    for row in String::from_utf8_lossy(&output.stdout).lines().skip(1) {
-        let cols: Vec<&str> = row.split('\t').collect();
-        if cols.len() < 12 || cols[0] != "5" || cols[11].trim().is_empty() {
-            continue;
-        }
-        let n = |i: usize| cols[i].parse::<i32>().unwrap_or(0);
-        let key = (n(1) as u32, n(2) as u32, n(3) as u32, n(4) as u32);
-        let (x0, y0, x1, y1) = (n(6), n(7), n(6) + n(8), n(7) + n(9));
-        let entry = lines.entry(key).or_insert((Vec::new(), i32::MAX, i32::MAX, i32::MIN, i32::MIN));
-        entry.0.push(cols[11].trim().to_string());
-        entry.1 = entry.1.min(x0);
-        entry.2 = entry.2.min(y0);
-        entry.3 = entry.3.max(x1);
-        entry.4 = entry.4.max(y1);
-    }
-    let mut result: Vec<Line> = lines
-        .into_values()
-        .map(|(words, x0, y0, x1, y1)| Line {
-            text: words.join(" "),
-            x: origin.0 + x0 / scale,
-            y: origin.1 + y0 / scale,
-            width: (x1 - x0) / scale,
-            height: (y1 - y0) / scale,
-        })
-        .collect();
-    result.sort_by_key(|l| (l.y, l.x));
-    Ok(result)
-}
-
 #[cfg(windows)]
 fn to_bitmap(image: &Image) -> windows::core::Result<SoftwareBitmap> {
     let writer = DataWriter::new()?;
@@ -306,8 +197,8 @@ fn to_bitmap(image: &Image) -> windows::core::Result<SoftwareBitmap> {
     SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Bgra8, image.width, image.height)
 }
 
-/// An image file (PNG, JPEG, WebP…) as BGRA pixels: for tests on saved screenshots.
 #[cfg(windows)]
+/// An image file (PNG, JPEG, WebP…) as BGRA pixels: for tests on saved screenshots.
 #[allow(dead_code)]
 pub fn load(bytes: &[u8]) -> windows::core::Result<Image> {
     let stream = InMemoryRandomAccessStream::new()?;
@@ -327,9 +218,9 @@ pub fn load(bytes: &[u8]) -> windows::core::Result<Image> {
     Ok(Image { width, height, pixels })
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod tests {
-    /// Reads a saved screenshot: `OCR_IMAGE=path cargo test ocr -- --ignored --nocapture`.
+    /// Reads a saved screenshot (Windows: PNG, JPEG…; Linux: a binary PPM, grim -t ppm): `OCR_IMAGE=path cargo test ocr -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn reads_a_screenshot() {

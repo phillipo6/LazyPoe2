@@ -5,16 +5,16 @@
 //! "Reading from the screen or clipboard may only be performed once per manual key press."
 //! We never read game memory or network traffic; the only data source is the clipboard.
 //!
-//! The copy is detected with the clipboard sequence number (Windows' own; on Linux, counted
-//! from XFixes or Klipper), which goes up whenever anything is copied: checking it doesn't read
-//! the clipboard. Only once it changed is the text read, a single time. Nothing is saved, cleared or put back: after a check the item's
+//! The copy is detected with the clipboard sequence number (Windows' own; on Linux, a count of
+//! XFixes' clipboard owner changes, or of Klipper's new entries on KDE), which goes up whenever anything is copied: checking it
+//! doesn't read the clipboard. Only once it changed is the
+//! text read, a single time. Nothing is saved, cleared or put back: after a check the item's
 //! text stays on the clipboard, as after the game's own Ctrl + C.
 
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use crate::vk;
-use crate::win::{self, is_key_down};
+use crate::win::{clipboard_sequence, is_key_down, send_keys, sequence_reliable, vk};
 
 const COPY_TIMEOUT: Duration = Duration::from_millis(1000);
 /// How often the sequence number (not the clipboard) is checked.
@@ -23,12 +23,13 @@ const SEQUENCE_POLL: Duration = Duration::from_millis(10);
 const SETTLE: Duration = Duration::from_millis(60);
 /// When copies of the same text don't move the sequence number: how long to wait for it.
 const UNRELIABLE_TIMEOUT: Duration = Duration::from_millis(400);
-/// Without a sequence number (Linux without XFixes or Klipper): the time given to the game to copy, before the one read.
+/// Without a sequence number (Linux without XFixes or Klipper): the time given to the game to
+/// copy, before the one read.
 const BLIND_WAIT: Duration = Duration::from_millis(200);
 
 /// Sends Ctrl+C to the game and returns the copied item text (one clipboard read).
 pub fn copy_hovered_item(shortcut_keys: &[u16]) -> Result<String, String> {
-    let before = win::clipboard_sequence();
+    let before = clipboard_sequence();
 
     crate::hotkeys::forget_released_keys();
     release_held(shortcut_keys);
@@ -36,11 +37,11 @@ pub fn copy_hovered_item(shortcut_keys: &[u16]) -> Result<String, String> {
 
     let started = Instant::now();
     if let Some(before) = before {
-        let sequence = || win::clipboard_sequence().unwrap_or(before);
+        let sequence = || clipboard_sequence().unwrap_or(before);
         let mut seen = sequence();
-        // Klipper (Linux, KDE mode) leaves out a copy of the text it already has: then the
-        // clipboard is read anyway, once, after a shorter wait.
-        let reliable = win::sequence_reliable();
+        // Klipper (Linux KDE) leaves out a copy of the text it already has: then the clipboard
+        // is read anyway, once, after a shorter wait.
+        let reliable = sequence_reliable();
         let timeout = if reliable { COPY_TIMEOUT } else { UNRELIABLE_TIMEOUT };
         while seen == before {
             if started.elapsed() > timeout {
@@ -68,15 +69,9 @@ pub fn copy_hovered_item(shortcut_keys: &[u16]) -> Result<String, String> {
     }
 
     // The one read of this key press.
-    let text = arboard::Clipboard::new()
-        .and_then(|mut c| c.get_text())
-        .map_err(|e| format!("The clipboard couldn't be read ({e})"))?;
+    let text = arboard::Clipboard::new().and_then(|mut c| c.get_text()).map_err(|e| format!("The clipboard couldn't be read ({e})"))?;
     if text.starts_with("Item Class:") || text.starts_with("Classe d") {
-        crate::log::line(format!(
-            "Mod check: copied in {} ms ({} lines).",
-            started.elapsed().as_millis(),
-            text.lines().count()
-        ));
+        crate::log::line(format!("Mod check: copied in {} ms ({} lines).", started.elapsed().as_millis(), text.lines().count()));
         Ok(text)
     } else {
         // Only its size in the log: it may be anything the user had copied.
@@ -95,7 +90,8 @@ fn release_held(keys: &[u16]) {
     for &key in keys {
         if is_key_down(key) {
             crate::hotkeys::released_by_copy(key);
-            win::send_keys(&[(key, true)], Duration::ZERO);
+            crate::hotkeys::swallow_repeats(key);
+            send_keys(&[(key, true)]);
         }
     }
 }
@@ -123,5 +119,11 @@ fn send_copy() {
     if !ctrl_held {
         inputs.push((vk::CONTROL, true));
     }
-    win::send_keys(&inputs, KEY_GAP);
+
+    for (i, input) in inputs.iter().enumerate() {
+        if i > 0 {
+            sleep(KEY_GAP);
+        }
+        send_keys(std::slice::from_ref(input));
+    }
 }

@@ -16,10 +16,9 @@ mod supporter;
 mod trade;
 mod trade_session;
 mod tray;
-mod vk;
 #[cfg(windows)]
 mod win;
-// Linux: the same functions, through X11 or KWin (see linux/mod.rs).
+/// Linux (Hyprland, KDE Wayland or X11): the same helpers as win.rs.
 #[cfg(target_os = "linux")]
 #[path = "linux/mod.rs"]
 mod win;
@@ -33,15 +32,8 @@ use tauri_plugin_global_shortcut::ShortcutState;
 #[serde(tag = "status", rename_all = "camelCase")]
 enum ItemCopyEvent {
     /// trade: "panel" (price check in the overlay) or "site" (search opened in the browser).
-    Copied {
-        text: String,
-        trade: Option<&'static str>,
-        window: String,
-    },
-    Failed {
-        error: String,
-        window: String,
-    },
+    Copied { text: String, trade: Option<&'static str>, window: String },
+    Failed { error: String, window: String },
 }
 
 /// Mod check: copies the hovered item (one in-game action) and shows the overlay.
@@ -111,15 +103,7 @@ pub fn on_mod_check(app: &AppHandle, sticky: bool, trade: Trade) {
         game.left,
         game.top
     ));
-    overlay::set_anchor(
-        app,
-        overlay::Anchor {
-            cursor: win::cursor_pos(),
-            game,
-            sticky,
-            trade: trade == Trade::Panel || trade == Trade::Site,
-        },
-    );
+    overlay::set_anchor(app, overlay::Anchor { cursor: win::cursor_pos(), game, sticky, trade: trade == Trade::Panel || trade == Trade::Site });
 
     // The copy shortcuts' own keys (the D of Ctrl + D, the V of Alt + V): released before the
     // copy, as Exiled Exchange 2 does, so the game never gets them (D may move the character).
@@ -259,15 +243,22 @@ fn screen_read(app: &AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Linux: X11 or KDE (native Wayland) mode, chosen before GTK starts.
+    // Linux: the backend (Hyprland, KDE or X11) chosen before GTK starts.
     #[cfg(target_os = "linux")]
     win::prepare();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // Must be the first plugin: a second launch just shows the running copy's window.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_main_window(app)))
         .plugin(tauri_plugin_autostart::Builder::new().build())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(
+        .plugin(tauri_plugin_dialog::init());
+    // Linux: only the X11 backend grabs keys through this plugin; Hyprland and KDE hold the
+    // shortcuts in the compositor (see linux/mod.rs).
+    #[cfg(windows)]
+    let key_plugin = true;
+    #[cfg(target_os = "linux")]
+    let key_plugin = win::backend() == win::Backend::X11;
+    let builder = if key_plugin {
+        builder.plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
@@ -276,6 +267,10 @@ pub fn run() {
                 })
                 .build(),
         )
+    } else {
+        builder
+    };
+    builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
@@ -309,6 +304,7 @@ pub fn run() {
             tray::back_to_overlay,
             screen_reread,
             overlay::overlay_keyboard,
+            overlay::overlay_drag,
             backup::export_settings,
             backup::import_pick,
             backup::import_apply,
@@ -333,12 +329,18 @@ pub fn run() {
             log::init(&handle);
             log::line(format!("LazyPoe2 {} started.", handle.package_info().version));
             crash::install(&handle);
+            // Linux: a missing tray (no StatusNotifier host) doesn't stop the app.
+            #[cfg(target_os = "linux")]
+            if let Err(e) = tray::create(app) {
+                log::line(format!("[tray] no tray icon: {e}"));
+            }
+            #[cfg(windows)]
             tray::create(app)?;
             // Loaded here unless a window already asked for them (see SettingsState).
             settings::current(&handle);
             hotkeys::start_mouse_hook(handle.clone());
             #[cfg(target_os = "linux")]
-            win::start(&handle);
+            win::start(handle.clone());
             hot_corner::start(handle.clone());
             let watch = handle.clone();
             std::thread::spawn(move || hotkeys::watch_show_window_key(watch));
@@ -348,10 +350,12 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|_app, event| {
+            // Linux: our Hyprland bindings, KWin scripts and shortcuts go away with the app.
+            #[cfg(target_os = "linux")]
             if let tauri::RunEvent::Exit = event {
-                // KDE mode: the KWin scripts and shortcuts go with the app.
-                #[cfg(target_os = "linux")]
-                win::stop();
+                win::on_exit();
             }
+            #[cfg(windows)]
+            let _ = event;
         });
 }

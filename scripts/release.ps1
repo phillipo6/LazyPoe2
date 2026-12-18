@@ -1,4 +1,4 @@
-# Builds a signed release (installer + latest.json for the in-app updater).
+﻿# Builds a signed release (installer + latest.json for the in-app updater).
 # The signing key stays outside the repository: %USERPROFILE%\.tauri\lazypoe2-updater.key.
 # Then upload the files from src-tauri\target\release\bundle\nsis to a GitHub release
 # (see RELEASE.md).
@@ -12,9 +12,29 @@ if (-not (Test-Path 'src-tauri\supporter.key')) { Write-Warning 'src-tauri\suppo
 $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content $key -Raw
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ''
 
-npm run data
-npm test
-npm run tauri build
+function Invoke-Npm {
+    param([Parameter(Mandatory)][string[]]$Arguments)
+    $global:LASTEXITCODE = 0
+    & npm @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "npm $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+    }
+}
+
+function Invoke-Cargo {
+    param([Parameter(Mandatory)][string[]]$Arguments)
+    $global:LASTEXITCODE = 0
+    & cargo @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "cargo $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+    }
+}
+
+Invoke-Npm @('run', 'data')
+Invoke-Npm @('test')
+# Not --locked: the version bump of a release updates Cargo.lock.
+Invoke-Cargo @('test', '--manifest-path', 'src-tauri/Cargo.toml')
+Invoke-Npm @('run', 'tauri', 'build')
 
 $version = (Get-Content 'src-tauri\tauri.conf.json' -Raw | ConvertFrom-Json).version
 $dir = 'src-tauri\target\release\bundle\nsis'

@@ -237,16 +237,23 @@ export interface OmenDef {
 }
 
 /** Omens that apply to a currency. */
-export function omensFor(id: CurrencyId): OmenDef[] {
+export function omensFor(id: CurrencyId, itemClass?: string): OmenDef[] {
   const omens = modData.omens;
   return (OMENS_BY_CURRENCY[id] ?? [])
     .map((short) => `Omen of ${short}`)
-    .filter((name) => omens[name])
+    .filter((name) => omens[name] && omenFits(id, name, itemClass))
     .map((name) => ({
       name,
       effect: omens[name].replace(/^While this item is active in your inventory,? ?/, ""),
       icon: iconByName(name),
     }));
+}
+
+/** False when a known rule keeps the omen from working on this item (it is then not offered). */
+function omenFits(id: CurrencyId, name: string, itemClass: string | undefined): boolean {
+  if (id !== "desecrate" || !itemClass || !LORD_OMENS[name]) return true;
+  const kind = boneFor(itemClass)?.kind;
+  return kind === "Jawbone" || kind === "Collarbone"; // the lords' omens: weapons and jewellery only
 }
 
 /** Desecration omens that guarantee a mod of an Abyssal lord. */
@@ -496,9 +503,22 @@ export function applyCurrency(
     }
     case "desecrate": {
       if (item.rarity !== "Rare") return fail("Needs a Rare item.");
-      if (item.mods.some(isDesecrated)) return fail("Items with a Desecrated modifier can't be desecrated again.");
       const bone = boneFor(ctx.itemClass);
       const pool = ctx.desecrated;
+      // Not revealed yet: what the Well of Souls can offer for it, in its own slot.
+      const hidden = item.mods.find((m) => isDesecrated(m) && m.lines.some((l) => /Unrevealed|non révél|^Desecrated (Prefix|Suffix)$/i.test(l)));
+      if (hidden && pool) {
+        const prefix = hidden.kind ? hidden.kind === "prefix" : hidden.lines.some((l) => /prefix|préfixe/i.test(l));
+        return {
+          prefixes: prefix ? pool.prefixes : null,
+          suffixes: prefix ? null : pool.suffixes,
+          minLevel: 0,
+          note: prefix
+            ? "Your Unrevealed Desecrated prefix becomes one of these at the Well of Souls: you pick one of the options offered."
+            : "Your Unrevealed Desecrated suffix becomes one of these at the Well of Souls: you pick one of the options offered.",
+        };
+      }
+      if (item.mods.some(isDesecrated)) return fail("Items with a Desecrated modifier can't be desecrated again.");
       if (!bone || !pool || pool.prefixes.length + pool.suffixes.length === 0) return fail("This item can't be desecrated.");
       if (!bone.grades.includes(grade)) return fail(`Only the Preserved ${bone.kind} exists for this item.`);
       const maxLevel = gradeDef(currency, grade)?.maxItemLevel;

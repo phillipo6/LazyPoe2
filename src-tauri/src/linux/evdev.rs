@@ -1,4 +1,4 @@
-//! KDE mode: which keys and mouse buttons are held, read from the input devices (/dev/input),
+//! KDE backend: which keys and mouse buttons are held, read from the input devices (/dev/input),
 //! as GetAsyncKeyState does on Windows. Only when the user may read them (member of the `input`
 //! group); otherwise nothing is held, and what needs it is left out (keep-open key, the click
 //! outside the overlay, mouse buttons as shortcuts). Only the state of keys bound to LazyPoe2

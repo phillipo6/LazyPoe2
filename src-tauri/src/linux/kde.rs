@@ -1,8 +1,8 @@
-//! KDE mode: what LazyPoe2 learns from KWin, Plasma's compositor. Wayland keeps apps from seeing
+//! KDE backend: what LazyPoe2 learns from KWin, Plasma's compositor. Wayland keeps apps from seeing
 //! other windows or the cursor; a KWin script (loaded through KWin's own scripting interface)
 //! sends them to LazyPoe2 over the session bus: where the game window is, whether it is in
-//! front, the cursor position and the screens. Only the game's place and the windows' process
-//! ids are sent, never another window's title.
+//! front, the cursor position and the screens. Only the game's place and process id are sent,
+//! never another window's title.
 //!
 //! Shortcuts: a second script registers LazyPoe2's keys with KWin while they should be active
 //! (the game in front…), and is unloaded otherwise: KWin then keeps them from the game, as
@@ -20,7 +20,7 @@ use serde::Deserialize;
 use tauri::AppHandle;
 use zbus::blocking::Connection;
 
-use super::{Bounds, Rect};
+use super::{RECT as Bounds, Rect};
 
 const SERVICE: &str = "com.lazypoe2.app.Bridge";
 const OBJECT: &str = "/Bridge";
@@ -49,7 +49,6 @@ pub struct Screen {
 #[serde(rename_all = "camelCase")]
 struct Windows {
     game: Option<Game>,
-    active_pid: i64,
     game_active: bool,
     screens: Vec<Screen>,
 }
@@ -160,7 +159,6 @@ function report() {
     const g = game ? game.clientGeometry : null;
     const s = {
         game: game ? { pid: game.pid, x: Math.round(g.x), y: Math.round(g.y), w: Math.round(g.width), h: Math.round(g.height) } : null,
-        activePid: active ? active.pid : 0,
         gameActive: !!(game && active === game),
         screens: workspace.screens.map(o => ({ x: Math.round(o.geometry.x), y: Math.round(o.geometry.y), w: Math.round(o.geometry.width), h: Math.round(o.geometry.height) })),
     };
@@ -243,15 +241,6 @@ pub fn connected() -> bool {
 
 pub fn find_game_window() -> Option<isize> {
     state().game.map(|g| g.pid as isize)
-}
-
-/// The process id of the window in front (the game's when it is).
-pub fn foreground() -> isize {
-    let s = state();
-    match (&s.game, s.game_active) {
-        (Some(g), true) => g.pid as isize,
-        _ => s.active_pid as isize,
-    }
 }
 
 pub fn is_game_focused() -> bool {
@@ -369,4 +358,36 @@ pub fn clipboard_watched() -> bool {
 
 pub fn clipboard_sequence() -> Option<u64> {
     clipboard_watched().then(|| CLIPBOARD_CHANGES.load(Ordering::SeqCst))
+}
+
+/// SIGTERM (logout, `kill`) and SIGINT.
+fn quit_signals() -> libc::sigset_t {
+    // SAFETY: a zeroed signal set, initialised by sigemptyset before use.
+    unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut set);
+        libc::sigaddset(&mut set, libc::SIGTERM);
+        libc::sigaddset(&mut set, libc::SIGINT);
+        set
+    }
+}
+
+/// The quit signals are kept for one thread (every thread made later inherits this mask), so the
+/// app can quit cleanly: KWin then gives LazyPoe2's keys back.
+pub fn block_quit_signals() {
+    let set = quit_signals();
+    // SAFETY: an initialised signal set; the old mask isn't asked for.
+    unsafe { libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut()) };
+}
+
+pub fn wait_for_quit_signal(app: AppHandle) {
+    std::thread::spawn(move || {
+        let set = quit_signals();
+        let mut signal = 0;
+        // SAFETY: sigwait reads an initialised set and writes the signal number.
+        unsafe { libc::sigwait(&set, &mut signal) };
+        crate::log::line(format!("[linux] signal {signal}: quitting"));
+        stop();
+        app.exit(0);
+    });
 }
