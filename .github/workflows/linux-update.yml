@@ -1,4 +1,4 @@
-# Linux only (see linux/README.md): looks every hour for a new upstream release, merges it with
+# Linux only (see linux/README.md): looks every 6 hours for a new upstream release, merges it with
 # linux/update.sh and, when it builds and passes its tests, pushes it to main with its release tag
 # (linux-v0.3.46-1). For that tag "Linux packages" builds and tries the packages, then publishes them
 # as a GitHub release that links to upstream's. When the update fails, it opens an issue.
@@ -6,7 +6,7 @@ name: Linux update
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "23 */6 * * *"
   workflow_dispatch:
 
 permissions:

@@ -36,7 +36,7 @@ Commit what it changed in `linux/`.
 
 ### Automatically
 
-`.github/workflows/linux-update.yml` does this every hour when upstream has a new release, and pushes
+`.github/workflows/linux-update.yml` does this every 6 hours when upstream has a new release, and pushes
 the result to `main` if it builds and passes the tests, with its release tag (`linux-v0.3.46-1`). The
 packages are then built, tried and published as below; the release links to upstream's. A version that
 `main` already has but that was never tagged is tagged too. If the update fails, nothing is pushed and an
