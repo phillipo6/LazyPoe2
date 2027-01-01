@@ -23,12 +23,6 @@ export const MAX_TEXT_SCALE = 1.3;
 export const DECIMAL_POINT = ".";
 export type Glyph = Uint8Array | typeof DECIMAL_POINT;
 
-export interface GrayImage {
-  width: number;
-  height: number;
-  data: Uint8Array;
-}
-
 export interface Box {
   x: number;
   y: number;
@@ -289,16 +283,4 @@ export function correlation(a: Uint8Array, b: Uint8Array): number {
   }
   const den = Math.sqrt(saa * sbb);
   return den > 0 ? sab / den : 0;
-}
-
-export function matchDigit(
-  glyph: Uint8Array,
-  templates: Map<string, Uint8Array>,
-): { digit: string; score: number } | null {
-  let best: { digit: string; score: number } | null = null;
-  for (const [digit, t] of templates) {
-    const score = correlation(glyph, t);
-    if (!best || score > best.score) best = { digit, score };
-  }
-  return best;
 }

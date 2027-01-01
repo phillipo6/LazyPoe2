@@ -27,7 +27,7 @@ pub fn start(app: AppHandle) {
         let mut fired = false;
         loop {
             sleep(Duration::from_millis(50));
-            let hot = settings::current(&app).hot_corner;
+            let hot = settings::read(&app, |s| s.hot_corner.clone());
             let allowed = hot.enabled && (hot.in_game || !win::is_game_focused());
             if !allowed || !in_corner(&hot.corner) {
                 entered = None;

@@ -1,20 +1,41 @@
 //! Lines added to LazyPoe2's own log (lazypoe2.log), marked [linux], so its diagnostic info has
-//! them too. Lines written before the app runs wait until it does.
+//! them too. Lines written before that log is there wait until it is.
 
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
 static PATH: OnceLock<PathBuf> = OnceLock::new();
 static WAITING: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// How long upstream's log is waited for.
+const LIMIT: Duration = Duration::from_secs(30);
 
+/// Upstream takes a log that is there when it starts for a sign that LazyPoe2 was used before, and
+/// then shows no first setup: a new one is left for upstream to make, just after this.
 pub fn init(app: &AppHandle) {
     let Ok(dir) = app.path().app_log_dir() else { return };
-    let _ = std::fs::create_dir_all(&dir);
-    let _ = PATH.set(dir.join("lazypoe2.log"));
-    for entry in WAITING.lock().unwrap_or_else(|e| e.into_inner()).drain(..) {
+    let path = dir.join("lazypoe2.log");
+    if path.exists() {
+        return open(path);
+    }
+    std::thread::spawn(move || {
+        let start = Instant::now();
+        while !path.exists() && start.elapsed() < LIMIT {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        open(path);
+    });
+}
+
+/// From here on, lines are written at once.
+fn open(path: PathBuf) {
+    let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = PATH.set(path);
+    for entry in waiting.drain(..) {
         append(&entry);
     }
 }
@@ -42,9 +63,11 @@ pub fn line(message: impl AsRef<str>) {
     if cfg!(debug_assertions) {
         eprintln!("{entry}");
     }
+    let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
     if PATH.get().is_some() {
+        drop(waiting);
         append(&entry);
     } else {
-        WAITING.lock().unwrap_or_else(|e| e.into_inner()).push(entry);
+        waiting.push(entry);
     }
 }

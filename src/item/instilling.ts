@@ -3,7 +3,7 @@
 
 import instilling from "../data/instilling.json";
 import { everyWord, firstMatch, GAME_LANGUAGES, GAME_WORDS, type GameLanguage } from "./game-words";
-import { LOCAL_FILES } from "./local-data";
+import { onLanguage } from "./local-data";
 import type { ParsedItem } from "./parser";
 
 type Row = [skill: number, name: string, effect: string, emotions: [number, number, number], fr: string | 0, es: string | 0, only: 0 | 1];
@@ -28,7 +28,7 @@ export interface InstilPassive {
 }
 export const INSTIL_PASSIVES: InstilPassive[] = passives.map(([skill, name, effect, recipe, fr, es, only]) => ({
   skill, name, effect, emotions: recipe.map((i) => emotions[i]!), only: !!only,
-  names: Object.fromEntries(GAME_LANGUAGES.map((l) => [l, ({ fr, es } as Partial<Record<GameLanguage, string | 0>>)[l] || LOCAL_FILES[l]?.passives?.[skill] || name])) as Record<GameLanguage, string>,
+  names: Object.fromEntries(GAME_LANGUAGES.map((l) => [l, ({ fr, es } as Partial<Record<GameLanguage, string | 0>>)[l] || name])) as Record<GameLanguage, string>,
 }));
 
 const isLanguage = (l: string): l is GameLanguage => l in GAME_WORDS;
@@ -36,6 +36,17 @@ const plain = (name: string) => name.replace(/’/g, "'").trim().toLowerCase().r
 const byName = new Map<string, InstilPassive[]>();
 for (const passive of INSTIL_PASSIVES)
   for (const name of new Set(Object.values(passive.names).map(plain))) byName.set(name, [...(byName.get(name) ?? []), passive]);
+/** Changes with the names below: what is kept from them is made again. */
+export let passiveNames = 0;
+onLanguage((language, { passives }) => {
+  passiveNames++;
+  for (const passive of INSTIL_PASSIVES) {
+    const name = (passive.names[language] = passives?.[passive.skill] || passive.name);
+    const known = byName.get(plain(name)) ?? [];
+    // In the order of the list, whichever language came first.
+    if (!known.includes(passive)) byName.set(plain(name), INSTIL_PASSIVES.filter((p) => p === passive || known.includes(p)));
+  }
+});
 
 /** An instilled passive of an item: more than one when the name isn't enough to tell, none when
  *  this data doesn't know it. */

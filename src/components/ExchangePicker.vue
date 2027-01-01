@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // One side of the bulk exchange: what I want, or what I have, picked among the site's exchange items.
 import { computed, nextTick, ref, watch } from "vue";
-import { t, tradeTexts } from "../i18n";
+import { t } from "../i18n";
+import { tradeTexts } from "../i18n-game";
 import { exchangeIcon, exchangeName, TRADE_DATA } from "../item/advanced-trade";
 
 const props = defineProps<{ title: string; chosen: string[] }>();

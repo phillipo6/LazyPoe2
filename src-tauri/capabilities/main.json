@@ -8,6 +8,7 @@
   "permissions": [
     "allow-wealth-capture",
     "allow-fit-main-window",
+    "allow-open-by-itself",
     "allow-played-answers",
     "allow-tooltip-readable",
     "allow-send-played",
@@ -19,9 +20,6 @@
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-minimize",
-    "core:window:allow-unminimize",
-    "core:window:allow-show",
-    "core:window:allow-set-focus",
     "core:window:allow-set-always-on-top",
     "core:window:allow-close",
     "updater:allow-check",

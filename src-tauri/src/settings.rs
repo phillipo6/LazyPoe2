@@ -857,11 +857,13 @@ pub struct TradeSettings {
     /// The rarity searched at first: "normal-magic" (the item's own when it is Normal or Magic, else every
     /// rarity but unique), "none" (every rarity but unique) or "item" (the item's own, Rare included).
     pub rarity_filter: String,
+    /// What the price check shows: "full" (every filter and option) or "simple" (the price at a glance).
+    pub view: String,
 }
 
 impl Default for TradeSettings {
     fn default() -> Self {
-        Self { same_base: false, min_percent: 100, sale_type: "securable".into(), tick_tier_min: 1, tick_tier: 2, best_tiers: 2, listings: 10, totals: "both".into(), unique_ticks: "rolled".into(), unique_corrupted: "item".into(), waystone_ticks: "stats".into(), always_tick: Vec::new(), start_ticks: "settings".into(), account: String::new(), rarity_filter: "normal-magic".into() }
+        Self { same_base: false, min_percent: 100, sale_type: "securable".into(), tick_tier_min: 1, tick_tier: 2, best_tiers: 2, listings: 10, totals: "both".into(), unique_ticks: "rolled".into(), unique_corrupted: "item".into(), waystone_ticks: "stats".into(), always_tick: Vec::new(), start_ticks: "settings".into(), account: String::new(), rarity_filter: "normal-magic".into(), view: "full".into() }
     }
 }
 
@@ -901,11 +903,6 @@ pub struct Settings {
     pub show_chances: bool,
     /// Experimental: the screen read shortcut (OCR). Off: its key isn't taken from the game.
     pub screen_read: bool,
-    /// Experimental: the screen read again by itself when the page under the price labels
-    /// changes (a stash tab's page…), only that list's part of the screen; stops with the labels.
-    pub screen_read_follow: bool,
-    /// Seconds between two reads of that list while its labels are shown.
-    pub screen_read_interval: f64,
     /// The most expensive line's price label stands out, in this colour ("#rrggbb").
     pub screen_read_best: bool,
     pub screen_read_best_color: String,
@@ -954,6 +951,14 @@ pub struct Settings {
     /// The version whose "What's new" the user has seen. Empty in settings from before it existed
     /// (so an update shows it); a new install starts at its own version (nothing to show).
     pub last_seen_version: String,
+    /// The first setup (src/first-setup.ts) was finished, skipped or closed: it never comes back by itself.
+    /// False in settings from before it existed, so that everyone sees it once.
+    pub setup_done: bool,
+    /// It already opened the main window by itself, or was left for the game: from then on it waits for the
+    /// player to open the window.
+    pub setup_opened: bool,
+    /// These settings were made by a first start on this computer (see `is_first_start`), not by an update.
+    pub new_player: bool,
     /// Travel to a seller's hideout (trade_session.rs): the version of its warning the user accepted,
     /// 0 = off. Only `travel_turn_on` and `travel_turn_off` change it: not a window's save, nor a backup.
     pub travel_accepted: u32,
@@ -985,8 +990,6 @@ impl Default for Settings {
             language: "auto".into(),
             show_chances: true,
             screen_read: true,
-            screen_read_follow: true,
-            screen_read_interval: 2.0,
             screen_read_best: true,
             screen_read_best_color: "#2fd6a6".into(),
             screen_read_column_color: String::new(),
@@ -1012,6 +1015,9 @@ impl Default for Settings {
             last_update_check: 0,
             supporter: None,
             last_seen_version: String::new(),
+            setup_done: false,
+            setup_opened: false,
+            new_player: false,
             travel_accepted: 0,
             trade_login: 0,
         }
@@ -1031,7 +1037,11 @@ pub struct SettingsState {
 
 impl SettingsState {
     fn get(&self, load: impl FnOnce() -> Settings) -> Settings {
-        self.current.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(load).clone()
+        self.read(load, Settings::clone)
+    }
+
+    fn read<T>(&self, load: impl FnOnce() -> Settings, part: impl FnOnce(&Settings) -> T) -> T {
+        part(self.current.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(load))
     }
 
     /// Changes the settings as they are now. Nothing changes when `change` or `write` fails.
@@ -1095,6 +1105,10 @@ fn apply_changes(settings: &mut Settings, mut changes: serde_json::Value) -> Res
     if next.last_seen_version.is_empty() {
         next.last_seen_version = std::mem::take(&mut settings.last_seen_version);
     }
+    // Nor is the first setup, once seen; and a window can't make a player new.
+    next.setup_done |= settings.setup_done;
+    next.setup_opened |= settings.setup_opened;
+    next.new_player = settings.new_player;
     // Only turned on through its warning.
     next.travel_accepted = settings.travel_accepted;
     next.trade_login = settings.trade_login;
@@ -1231,29 +1245,42 @@ fn read_settings(path: &Path) -> Result<Settings, String> {
 pub fn load(app: &AppHandle) -> Settings {
     // Can run before the app's setup (a window asked first): the log must be ready.
     log::init(app);
-    if let (Some(path), Some(legacy)) = (settings_path(app), legacy_settings_path(app))
-        && !path.exists()
-        && legacy.exists()
-    {
-        let _ = path.parent().map(fs::create_dir_all);
-        let _ = fs::copy(&legacy, &path);
-    }
     let Some(path) = settings_path(app) else {
         log::line("Settings: no config folder, defaults used.");
         return Settings::default();
     };
-    let new_install = !path.exists();
+    load_from(&path, legacy_settings_path(app).as_deref(), log::ran_before(), &app.package_info().version.to_string())
+}
+
+/// True when nothing says that LazyPoe2 was ever used on this computer: no settings, not even damaged,
+/// interrupted, saved aside or of its former name, no saved crafts, and no log of an earlier start. A file that
+/// can't be looked at counts as there: in doubt, the player isn't new, and nothing is chosen in their place.
+fn is_first_start(path: &Path, legacy: Option<&Path>, ran_before: bool) -> bool {
+    let absent = |file: &Path| matches!(file.try_exists(), Ok(false));
+    let beside = ["settings.json", "settings.json.tmp", "settings.backup.json", "settings.broken.json", "saved.json", "saved.backup.json", "saved.broken.json"];
+    !ran_before && beside.iter().all(|name| absent(&path.with_file_name(name))) && legacy.is_none_or(absent)
+}
+
+fn load_from(path: &Path, legacy: Option<&Path>, ran_before: bool, version: &str) -> Settings {
+    let first_start = is_first_start(path, legacy, ran_before);
+    if let Some(legacy) = legacy
+        && !path.exists()
+        && legacy.exists()
+    {
+        let _ = path.parent().map(fs::create_dir_all);
+        let _ = fs::copy(legacy, path);
+    }
     let backup = path.with_file_name("settings.backup.json");
-    match read_settings(&path) {
+    match read_settings(path) {
         Ok(settings) => {
-            let _ = fs::copy(&path, &backup);
+            let _ = fs::copy(path, &backup);
             log::line("Settings loaded.");
             return settings;
         }
         Err(e) => {
             log::line(format!("Settings: settings.json {e}."));
             if path.exists() {
-                let _ = fs::copy(&path, path.with_file_name("settings.broken.json"));
+                let _ = fs::copy(path, path.with_file_name("settings.broken.json"));
                 log::line("Settings: settings.json kept as settings.broken.json.");
             }
         }
@@ -1269,14 +1296,27 @@ pub fn load(app: &AppHandle) -> Settings {
     }
     log::line("Settings: defaults used.");
     let mut settings = Settings::default();
-    if new_install {
-        settings.last_seen_version = app.package_info().version.to_string();
+    if first_start {
+        settings.last_seen_version = version.into();
+        settings.new_player = true;
+        // Only here: in `Default`, it would also reach the players whose settings say nothing of the view.
+        settings.trade.view = "simple".into();
+        // At once: at the next start, the log of this one is there, and they would no longer pass for new.
+        if let Err(e) = write_settings(path, &settings) {
+            log::line(format!("Settings: first settings not saved yet ({e})."));
+        }
     }
     settings
 }
 
 pub fn current(app: &AppHandle) -> Settings {
     app.state::<SettingsState>().get(|| load(app))
+}
+
+/// Only a part of the settings, without copying them all: for what looks at them many times a second.
+/// `part` only reads: the settings are held meanwhile.
+pub fn read<T>(app: &AppHandle, part: impl FnOnce(&Settings) -> T) -> T {
+    app.state::<SettingsState>().read(|| load(app), part)
 }
 
 #[tauri::command]
@@ -1826,6 +1866,77 @@ mod update_tests {
         let written = serde_json::to_value(&settings).unwrap();
         assert_eq!((&written["trade"]["uniqueCorrupted"], &written["trade"]["waystoneTicks"]), (&json!("any"), &json!("tier")));
         assert_eq!((read(written.clone()).unique_corrupted.as_str(), read(written).listings), ("any", 20));
+    }
+
+    #[test]
+    fn the_price_check_is_full_until_simple_is_chosen() {
+        assert_eq!(Settings::default().trade.view, "full");
+        let mut old: Settings = serde_json::from_str(r#"{"trade":{"listings":20,"saleType":"any"}}"#).unwrap();
+        assert_eq!((old.trade.view.as_str(), old.trade.listings), ("full", 20));
+        apply_changes(&mut old, json!({"trade": {"view": "simple"}})).unwrap();
+        let again: Settings = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
+        assert_eq!((again.trade.view.as_str(), again.trade.listings, again.trade.sale_type.as_str()), ("simple", 20, "any"));
+    }
+
+    #[test]
+    fn a_first_start_is_simple_and_new_and_stays_so_at_the_next_one() {
+        let dir = folder("first-start");
+        let path = dir.join("settings.json");
+        let first = load_from(&path, Some(&dir.join("former.json")), false, "1.2.3");
+        let seen = |s: &Settings| (s.trade.view.clone(), s.new_player, s.setup_done, s.setup_opened, s.last_seen_version.clone());
+        assert_eq!(seen(&first), ("simple".into(), true, false, false, "1.2.3".into()));
+        // Closed without a word: the second start has a log, and the same settings.
+        assert_eq!(seen(&load_from(&path, None, true, "1.2.4")), seen(&first));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn anyone_with_a_trace_of_lazypoe2_keeps_the_full_view_and_is_not_new() {
+        // What the folder holds, and the view expected: the one saved, or full when nothing says it.
+        let cases: [(&str, &str, &str); 11] = [
+            ("settings.json", "{}", "full"),
+            ("settings.json", r#"{"language":"fr","trade":{"listings":20}}"#, "full"),
+            ("settings.json", r#"{"trade":{"view":"full"}}"#, "full"),
+            ("settings.json", r#"{"trade":{"view":"simple"}}"#, "simple"),
+            ("settings.json", "", "full"),
+            ("settings.json", "{ cut", "full"),
+            ("settings.json.tmp", "{ cut", "full"),
+            ("settings.backup.json", r#"{"language":"fr"}"#, "full"),
+            ("settings.backup.json", "{ cut", "full"),
+            ("settings.broken.json", "{ cut", "full"),
+            ("saved.json", "{}", "full"),
+        ];
+        for (name, text, view) in cases {
+            let dir = folder("known-player");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join(name), text).unwrap();
+            let s = load_from(&dir.join("settings.json"), None, false, "1.2.3");
+            assert_eq!((s.trade.view.as_str(), s.new_player, s.setup_done), (view, false, false), "{name}: {text}");
+            let _ = fs::remove_dir_all(&dir);
+        }
+        // Only the log of an earlier start; only the app's former name, readable or not; a file that can't be asked about.
+        let dir = folder("known-player");
+        fs::create_dir_all(&dir).unwrap();
+        let (path, former) = (dir.join("settings.json"), dir.join("former.json"));
+        assert!(!load_from(&path, None, true, "1.2.3").new_player);
+        assert_eq!(load_from(&path, None, true, "1.2.3").trade.view, "full");
+        for text in ["{ cut", r#"{"language":"fr"}"#] {
+            let _ = fs::remove_file(&path);
+            fs::write(&former, text).unwrap();
+            let s = load_from(&path, Some(&former), false, "1.2.3");
+            assert_eq!((s.trade.view.as_str(), s.new_player), ("full", false), "{text}");
+        }
+        assert!(!is_first_start(Path::new("C:\\bad\0name\\settings.json"), None, false));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_first_setup_is_never_undone_and_no_window_makes_a_player_new() {
+        let mut s = Settings::default();
+        apply_changes(&mut s, json!({"setupDone": true, "setupOpened": true, "newPlayer": true})).unwrap();
+        assert_eq!((s.setup_done, s.setup_opened, s.new_player), (true, true, false));
+        apply_changes(&mut s, json!({"setupDone": false, "setupOpened": null, "language": "fr"})).unwrap();
+        assert_eq!((s.setup_done, s.setup_opened, s.language.as_str()), (true, true, "fr"));
     }
 
     #[test]

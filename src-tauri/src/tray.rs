@@ -16,6 +16,29 @@ pub fn show_main_window(app: &AppHandle) {
     }
 }
 
+/// The first setup or "What's new" opens the main window by itself: never while the game runs, whose place and
+/// focus it would take. True when the window is there, opened now or already in use. Asked again once the game
+/// is closed (the "game-closed" event, game_exit.rs); until then, what is waiting shows as soon as the player
+/// opens the window.
+#[tauri::command]
+pub fn open_by_itself(app: AppHandle, setup: bool) -> bool {
+    let Some(window) = app.get_webview_window(MAIN_LABEL) else { return false };
+    if !window.is_visible().unwrap_or(false) {
+        if crate::win::find_game_window().is_some() {
+            return false;
+        }
+        show_main_window(&app);
+    }
+    if setup {
+        // Once: a setup left unfinished doesn't open the window again.
+        let _ = crate::settings::update(&app, |s| {
+            s.setup_opened = true;
+            Ok(())
+        });
+    }
+    true
+}
+
 /// Gear button of the overlay: the main window, on its Options view. With a search: the options
 /// searched for it (a line of the overlay pointing to its setting).
 #[tauri::command]

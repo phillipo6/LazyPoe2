@@ -49,7 +49,7 @@ async function read(lines: ScreenLine[]) {
   close = () => mounted.unmount();
   await flush();
   app.invoke.mockClear();
-  for (const f of [...app.listeners.get("screen-read")!]) f({ payload: { lines, error: null, window: "overlay", auto: false, session: 4 } });
+  for (const f of [...app.listeners.get("screen-read")!]) f({ payload: { lines, error: null, window: "overlay", session: 4 } });
   await flush();
   const calls = app.invoke.mock.calls.filter(([command]) => command === "show_labels");
   expect(calls).toHaveLength(1);

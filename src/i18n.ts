@@ -1,17 +1,14 @@
 // Interface language: English (default), French, Spanish, Russian, Korean or Traditional Chinese. Texts are written in
-// English in the code; t() gives their version in DICTIONARIES (French: FR below; a file each for the others), and the
-// English one when it is missing. Templates use {name} for values; texts built in code (currency
+// English in the code; t() gives their version in DICTIONARIES (French: FR below; a file each for the others, some read
+// only once chosen: LATE), and the English one when it is missing. Templates use {name} for values; texts built in code (currency
 // notes…) are matched against the templates, sentence by sentence.
 // To add a language: LANGUAGES here, its dictionary, its flag (LanguageFlag.vue) and game-words.ts.
 
 import { ref } from "vue";
-import { modData } from "./mod-data";
-import { frenchModText, localData, type LocalData } from "./item/french";
-import { localInstilled } from "./item/instilling";
 import { ES } from "./i18n-es";
-import { RU } from "./i18n-ru";
-import { KO } from "./i18n-ko";
-import { ZH_HANT } from "./i18n-zh-Hant";
+import { PENDING_TRANSLATION } from "./i18n-pending";
+
+const PENDING = new Set(PENDING_TRANSLATION);
 
 /** Each language of the interface, by its own name, in the order of the language menu. */
 export const LANGUAGES = { en: "English", fr: "Français", es: "Español", ru: "Русский", ko: "한국어", "zh-Hant": "繁體中文" } as const;
@@ -21,12 +18,61 @@ export type LanguageSetting = "auto" | Language;
 export const BETA_LANGUAGES: readonly Language[] = ["es", "ru", "ko", "zh-Hant"];
 export const isBetaLanguage = (code: Language) => BETA_LANGUAGES.includes(code);
 
+/** The language shown: only once all its texts are there. */
 export const language = ref<Language>("en");
+/** The language asked for, when its texts couldn't be read: what was shown stays. */
+export const languageFailed = ref<Language | null>(null);
+/** The language asked for last. */
+let wanted: Language = "en";
+/** The language last shown, for the next window that opens: the settings come after its first texts (as the theme's). */
+const LANGUAGE_CACHE_KEY = "lazypoe2.language";
+
+type Texts = Record<string, string>;
+/** Not in every window's code: read when the interface is in one of them. */
+const LATE: Partial<Record<Language, () => Promise<Texts>>> = {
+  ru: async () => (await import("./i18n-ru")).RU,
+  ko: async () => (await import("./i18n-ko")).KO,
+  "zh-Hant": async () => (await import("./i18n-zh-Hant")).ZH_HANT,
+};
+/** Undefined when the dictionary is already there. */
+export function loadDictionary(code: Language): Promise<void> | undefined {
+  const load = LATE[code];
+  if (!load || DICTIONARIES[code]) return undefined;
+  return load().then((texts) => { DICTIONARIES[code] = texts; });
+}
+const others: ((code: Language) => Promise<void> | undefined)[] = [];
+/** What else a window needs before it shows a language (mod-data.ts: the game's own names). */
+export const withLanguage = (load: (code: Language) => Promise<void> | undefined) => void others.push(load);
+
+/** Shows the language asked for, at once when nothing has to be read first. After a failure, called again, it tries again. */
+export function languageReady(): Promise<void> {
+  const code = wanted;
+  const show = () => {
+    // Another one was chosen meanwhile.
+    if (wanted !== code) return;
+    languageFailed.value = null;
+    language.value = code;
+    document.documentElement.lang = code;
+    try { localStorage.setItem(LANGUAGE_CACHE_KEY, code); } catch { /* Storage unavailable: the settings still apply. */ }
+  };
+  const reads = [loadDictionary(code), ...others.map((load) => load(code))].filter((read) => !!read);
+  if (!reads.length) { show(); return Promise.resolve(); }
+  return Promise.all(reads).then(show, (e) => {
+    console.error(e);
+    if (wanted === code) languageFailed.value = code;
+  });
+}
 
 /** "auto" never picks Spanish, Russian, Korean nor Traditional Chinese yet: a native speaker has to proofread them first. */
-export function applyLanguage(setting: LanguageSetting | undefined) {
-  language.value = setting && setting !== "auto" && setting in LANGUAGES ? setting : navigator.language.startsWith("fr") ? "fr" : "en";
-  document.documentElement.lang = language.value;
+export function applyLanguage(setting: LanguageSetting | undefined): Promise<void> {
+  wanted = setting && setting !== "auto" && setting in LANGUAGES ? setting : navigator.language.startsWith("fr") ? "fr" : "en";
+  return languageReady();
+}
+/** Before the first render: the language last shown, or the settings' own where none was yet. */
+export async function applyStartupLanguage(saved: () => Promise<LanguageSetting | undefined>): Promise<void> {
+  let last: string | null = null;
+  try { last = localStorage.getItem(LANGUAGE_CACHE_KEY); } catch { /* Storage unavailable. */ }
+  await applyLanguage(last && last in LANGUAGES ? (last as Language) : await saved().catch(() => undefined));
 }
 
 const FR: Record<string, string> = {
@@ -39,9 +85,7 @@ const FR: Record<string, string> = {
   "Closing, minimizing or leaving Wealth cancels the automatic return. Switching to another application prevents focus being taken: reopen Wealth manually to see the result. A late answer never reopens it or sends another command.": "Fermer, réduire ou quitter Wealth annule le retour automatique. Passer à une autre application empêche la prise de focus : rouvrez Wealth manuellement pour voir le résultat. Une réponse tardive ne le rouvre jamais et n’envoie aucune autre commande.",
   "Theme": "Thème",
   "Original": "Original",
-  "Obsidian and gold": "Obsidienne et or",
   "Changes all windows immediately. Screen note styles and item colors stay yours.": "Modifie immédiatement toutes les fenêtres. Vos styles de notes et couleurs d’objet sont conservés.",
-  "Choose Original or Obsidian and gold in Options > Language and window. The theme is saved for all windows; screen note styles and item colors are preserved.": "Choisissez Original ou Obsidienne et or dans Options > Langue et fenêtre. Le thème est sauvegardé pour toutes les fenêtres ; les styles des notes et les couleurs des objets sont conservés.",
   "Quit LazyPoe2 when Path of Exile 2 closes": "Quitter LazyPoe2 à la fermeture de Path of Exile 2",
   "After the game has run, LazyPoe2 quits once it stays closed for 10 seconds, so a restart doesn't count.": "Après une session de jeu, LazyPoe2 quitte lorsque le jeu reste fermé pendant 10 secondes, pour laisser le temps de le redémarrer.",
   "To have LazyPoe2 quit with the game, tick Quit LazyPoe2 when Path of Exile 2 closes in Options (off by default; it waits 10 seconds after the game closes).": "Pour fermer LazyPoe2 avec le jeu, cochez Quitter LazyPoe2 à la fermeture de Path of Exile 2 dans Options (désactivé par défaut ; attend 10 secondes après la fermeture).",
@@ -73,7 +117,6 @@ const FR: Record<string, string> = {
   "Drag to move · Edit in Notepad": "Glisser pour déplacer · Modifier dans le Bloc-notes",
   "Drag the edges or this corner to resize": "Faites glisser les bords ou ce coin pour redimensionner",
   "Screen notes stay visible. Drag with the main menu focused; otherwise locked and clicks pass through. Edit tasks here.": "Les notes restent visibles à l’écran. Déplacez-les lorsque le menu principal a le focus ; sinon elles se verrouillent et les clics les traversent. Modifiez les tâches ici.",
-  "Save plain text, bullets or tasks locally, each with a title. Pin styled screen notes, with or without their title; drag or resize them while the main menu is focused; otherwise they lock and let clicks pass through.": "Sauvegardez localement du texte, des listes ou des tâches, avec un titre par note. Épinglez des notes stylisées à l’écran, avec ou sans titre ; déplacez-les ou redimensionnez-les lorsque le menu principal a le focus ; sinon elles se verrouillent et laissent passer les clics.",
   "Give each note a title to recognize it in Notepad (untitled notes show as Note 1, Note 2…); tick Show title on screen note to add it as a header on the screen note. Choose plain text, bullets or tasks with a priority per line. Show screen note keeps it visible; while the main menu is focused, drag it to move it, or drag its edges or bottom-right corner to resize it (each note keeps its own size). Otherwise the whole note is locked and clicks pass through. Edit tasks and style in Notepad, or double-click an unlocked screen note to open it there; Hide screen note, the × on an unlocked screen note, or Delete removes it from the screen; only Delete, once confirmed, erases it from Notepad.": "Donnez un titre à chaque note pour la reconnaître dans le Bloc-notes (sans titre : Note 1, Note 2…) ; cochez Afficher le titre sur la note à l’écran pour ajouter un en-tête. Choisissez texte brut, liste à puces ou tâches avec une priorité par ligne. Afficher la note à l’écran la garde visible ; lorsque le menu principal a le focus, faites-la glisser pour la déplacer, ou tirez ses bords ou son coin inférieur droit pour la redimensionner (chaque note conserve sa taille). Sinon toute la note est verrouillée et laisse passer les clics. Modifiez les tâches et le style dans le Bloc-notes, ou double-cliquez sur une note déverrouillée pour l’y ouvrir ; Masquer la note à l’écran, le × sur une note déverrouillée ou Supprimer la retire de l’écran ; seul Supprimer, une fois confirmé, l’efface du Bloc-notes.",
   "Minimal": "Minimal",
   "Amethyst and gold": "Améthyste et or",
@@ -82,9 +125,7 @@ const FR: Record<string, string> = {
   "Slate and gold": "Ardoise et or",
   "Choose Stained slate (default: coloured glass on dark stone), Stained glass, Slate and gold (sober: dark stone, thin gold lines), Amethyst and gold, or Minimal in Options > Language and window. The theme is saved for all windows; screen note styles and the colours you chose are preserved.": "Choisissez Vitrail et ardoise (par défaut : des verres colorés sur une pierre sombre), Vitrail, Ardoise et or (sobre : pierre sombre, fins liserés or), Améthyste et or, ou Minimal dans Options > Langue et fenêtre. Le thème est gardé pour toutes les fenêtres ; le style des notes à l'écran et les couleurs que vous avez choisies sont conservés.",
   "Choose English, French, Spanish, Russian, Korean or Traditional Chinese in Options > Language and window. An item copied from a game in one of these languages is read whatever the interface language. Spanish, Russian, Korean and Traditional Chinese are in beta: translated by AI, in languages the developer doesn't speak. Mistakes are likely and some names can stay in English: please report them on GitHub or Discord, with the buttons under the language.": "Choisissez anglais, français, espagnol, russe, coréen ou chinois traditionnel dans Options > Langue et fenêtre. Un objet copié depuis un jeu dans l'une de ces langues est lu quelle que soit la langue de l'interface. L'espagnol, le russe, le coréen et le chinois traditionnel sont en bêta : traduits par une IA, dans des langues que le développeur ne parle pas. Des erreurs sont probables et certains noms peuvent rester en anglais : merci de les signaler sur GitHub ou Discord, avec les boutons sous la langue.",
-  "Save, edit, delete and copy texts or regex rules exactly. Stored locally on this device.": "Sauvegardez, modifiez, supprimez et copiez exactement vos textes ou règles regex. Stockage local sur cet appareil.",
   "Open Notepad from the main window or assign its shortcut in Options → Shortcuts; no key is assigned by default.": "Ouvrez le Bloc-notes depuis la fenêtre principale ou configurez son raccourci dans Options → Raccourcis ; aucune touche par défaut.",
-  "Write text and choose Save text. Edit text updates an entry; Delete removes it. Saved entries persist locally on this device.": "Saisissez un texte puis choisissez Sauvegarder le texte. Modifier le texte met à jour une entrée ; Supprimer la retire. Les entrées restent sauvegardées localement sur cet appareil.",
   "Copy puts the exact saved text on the clipboard. You can prepare regex rules with poe.re; Notepad never runs regex automatically or sends text to the game.": "Copier place le texte sauvegardé exact dans le presse-papiers. Vous pouvez préparer des règles regex avec poe.re ; le Bloc-notes ne les exécute jamais automatiquement et ne transmet aucun texte au jeu.",
   "Notepad": "Bloc-notes",
   "Open saved texts and regex rules. Not set by default.": "Ouvrir les textes et règles regex sauvegardés. Aucun raccourci par défaut.",
@@ -167,8 +208,6 @@ const FR: Record<string, string> = {
   "Every shortcut can be changed in Options → Shortcuts, with a key or a mouse button.": "Chaque raccourci se change dans Options → Raccourcis, avec une touche ou un bouton de souris.",
   "Search the options…": "Rechercher dans les options…",
   "Search the options": "Rechercher dans les options",
-  "1 section": "1 section",
-  "{n} sections": "{n} sections",
   "Nothing found": "Rien trouvé",
   "Currency bar": "Barre des monnaies",
   "One currency at a time: clicking one unticks the other": "Une monnaie à la fois : en cliquer une décoche l'autre",
@@ -176,12 +215,8 @@ const FR: Record<string, string> = {
   "Ticked in the overlay's currency bar when an item is shown, if it can be used on it: one at most, as the bar takes one at a time.": "Cochée dans la barre des monnaies de l'overlay quand un objet s'affiche, si elle peut s'utiliser dessus : une au plus, puisque la barre en prend une à la fois.",
   "None by default": "Aucune par défaut",
   "Strike through the modifiers a currency would remove": "Barrer les modificateurs qu'une monnaie retirerait",
-  "Read again when the page changes": "Relire quand la page change",
   "Open this item on poe.ninja": "Ouvrir cet objet sur poe.ninja",
-  "While price labels are shown, the list (stash tab, tome…) is read again by itself, without pressing the key: at once when its page changes, and every few seconds anyway. Only the list's part of the screen: about a quarter of a second of one processor core each read. Nothing runs once the labels are gone (list closed, or nothing priced left).": "Tant que des étiquettes de prix sont affichées, la liste (onglet du coffre, tome…) est relue toute seule, sans appuyer sur la touche : dès que sa page change, et toutes les quelques secondes de toute façon. Seulement la partie de l'écran où est la liste : environ un quart de seconde d'un cœur du processeur par lecture. Plus rien ne tourne une fois les étiquettes parties (liste fermée, ou plus rien à prix).",
-  "Read every": "Relire toutes les",
   "seconds": "secondes",
-  "Shorter: prices follow sooner, more processor use (2 s: about an eighth of one core while the labels are shown).": "Plus court : les prix suivent plus vite, mais le processeur travaille plus (2 s : environ un huitième d'un cœur tant que les étiquettes sont affichées).",
   "Previous result (Shift + Enter)": "Résultat précédent (Maj + Entrée)",
   "Next result (Enter)": "Résultat suivant (Entrée)",
   "The author in game:": "L'auteur en jeu :",
@@ -373,7 +408,6 @@ const FR: Record<string, string> = {
   "Mod check": "Analyse des mods",
   "Copies the hovered item and shows the overlay.": "Copie l'objet survolé et affiche l'overlay.",
   "Keep overlay open (hold)": "Garder l'overlay ouvert (maintenir)",
-  "Hold it while moving the mouse away.": "Maintenez-la en éloignant la souris.",
   "Close overlay": "Fermer l'overlay",
   "Only active while the overlay is shown.": "Actif seulement quand l'overlay est affiché.",
   "Open the LazyPoe2 window": "Ouvrir la fenêtre LazyPoe2",
@@ -406,7 +440,6 @@ const FR: Record<string, string> = {
   "You can also set a shortcut to open the window, under Shortcuts, or click the tray icon.":
     "Vous pouvez aussi définir un raccourci pour ouvrir la fenêtre (section Raccourcis), ou cliquer sur l'icône de la zone de notification.",
   Language: "Langue",
-  "Automatic (Windows language)": "Automatique (langue de Windows)",
   "Items copied from a French game client are read too, whatever this setting.":
     "Les objets copiés depuis un jeu en français sont aussi lus, quel que soit ce réglage.",
 
@@ -576,7 +609,6 @@ const FR: Record<string, string> = {
   "Can roll by replacing a mod (Chaos Orb)": "Peut apparaître en remplaçant un mod (Orbe du chaos)",
   "Vaal Orb: corruption enchantments": "Orbe vaal : améliorations de corruption",
   "One of these can be added ({n}):": "L'une d'elles peut être ajoutée ({n}) :",
-  "Essences: guaranteed modifier ({n})": "Essences : modificateur garanti ({n})",
   special: "spécial",
   prefix: "préfixe",
   suffix: "suffixe",
@@ -910,7 +942,6 @@ const FR: Record<string, string> = {
   "Click a modifier to mark it dangerous for your build, again for brick (can't run it), again for wanted, again to clear it. Your marks are kept for every waystone.": "Cliquez sur un modificateur pour le marquer dangereux pour votre build, encore pour brick (impossible à faire), encore pour voulu, encore pour l'effacer. Vos marques servent pour toutes les pierres.",
   "Show the map check for waystones and tablets": "Afficher la vérif. de carte pour les pierres de passage et tablettes",
   "With the mod check shortcut, a waystone or tablet opens on its map check: bricks (can't run it) in red, dangerous modifiers in orange, wanted ones in green. Tabs switch to crafting or price. Click a modifier in the overlay, or here, to mark it.": "Avec le raccourci de vérif. des mods, une pierre de passage ou une tablette s'ouvre sur sa vérif. de carte : les bricks (impossible à faire) en rouge, les dangereux en orange, les voulus en vert. Des onglets passent au craft ou au prix. Cliquez sur un modificateur dans l'overlay, ou ici, pour le marquer.",
-  "One profile per build: what's dangerous for one character may be fine for another. The overlay uses the one picked here, and can switch.": "Un profil par build : ce qui est dangereux pour un personnage peut convenir à un autre. L'overlay utilise celui choisi ici, et peut en changer.",
   "Colour the game's own tooltip while Alt is held": "Colorer la fiche du jeu pendant qu'Alt est maintenu",
   "Delay before reading the tooltip": "Délai avant de lire la fiche",
   "When a rare or magic item is seen without its tiers, a small sign beside its name says to release Alt and press it again. An unidentified item has none.": "Quand un objet rare ou magique est vu sans ses tiers, un petit signe à côté de son nom dit de relâcher Alt et d'appuyer de nouveau. Un objet non identifié n'a pas de tiers.",
@@ -941,8 +972,6 @@ const FR: Record<string, string> = {
   "On by default. Turn it off, or change its colours, its tiers and its delay, in Options → Item check.": "Allumé par défaut. Pour l'éteindre, ou changer ses couleurs, ses tiers et son délai : Options → Vérif. des objets.",
   "Read the screen ({key})": "Lire l'écran ({key})",
   "For what can't be copied. On the Well of Souls: the tier of each option, for the item shown on screen. On the Runeshape tome: the price of each rune in a column beside the window, until you press a key, click or scroll (10 seconds at most). LazyPoe2 reads the screen with Windows' text recognition only when you press the key, and sends nothing to the game. Turned off, the key goes back to the game.": "Pour ce qui ne peut pas être copié. Au Puits des âmes : le tier de chaque choix, pour l'objet affiché à l'écran. Sur le tome Runeshape : le prix de chaque rune dans une colonne à côté de la fenêtre, jusqu'à ce que vous appuyiez sur une touche, cliquiez ou fassiez défiler (10 secondes au plus). LazyPoe2 lit l'écran avec la reconnaissance de texte de Windows seulement quand vous appuyez sur la touche, et n'envoie rien au jeu. Désactivé, la touche revient au jeu.",
-  "Prices (poe.ninja)": "Prix (poe.ninja)",
-  "Turn prices on in Options → Prices to see what the items on screen are worth.": "Activez les prix dans Options → Prix pour voir ce que valent les objets à l'écran.",
   "Modifiers of: {item}": "Modificateurs de : {item}",
   "Each of these modifiers has a single range, no tiers. The percentage is where the value falls in it.": "Chacun de ces modificateurs a une seule plage, sans tiers. Le pourcentage indique où se situe la valeur dans cette plage.",
   "fixed value": "valeur fixe",
@@ -1017,8 +1046,6 @@ const FR: Record<string, string> = {
   "Modifiers ticked at first (price check, Alt + F)": "Modificateurs cochés au départ (price check, Alt + F)",
   Tier: "Tier",
   Otherwise: "Sinon",
-  "the item's best tier": "le meilleur tier de l'objet",
-  "the item's {n} best tiers": "les {n} meilleurs tiers de l'objet",
   "When the item has no modifier of these tiers. For example with 2 best tiers, an item with T4, T3 and T9 modifiers gets its T3 and T4 ones ticked.":
     "Quand l'objet n'a aucun modificateur de ces tiers. Par exemple avec 2 meilleurs tiers, un objet aux modificateurs T4, T3 et T9 a ses T3 et T4 cochés.",
   "Price check: tick what to search on the trade site": "Price check : cochez ce qu'il faut chercher sur le site d'échange",
@@ -1212,7 +1239,6 @@ const FR: Record<string, string> = {
   "Removes the lowest level modifier (Omen of Whittling): levels unknown here.":
     "Retire le modificateur de plus bas niveau (Omen of Whittling) : niveaux inconnus ici.",
   "The removed modifier's family can come back too.": "La famille du modificateur retiré peut revenir aussi.",
-  "Removes only a Desecrated modifier.": "Retire seulement un modificateur profané.",
   "No {side} modifier to remove.": "Aucun modificateur {side} à retirer.",
   "No modifier to remove.": "Aucun modificateur à retirer.",
   "Removes two of your {n} {what} at random.": "Retire deux de vos {n} {what} au hasard.",
@@ -1237,7 +1263,6 @@ const FR: Record<string, string> = {
   "No essence applies to this item.": "Aucune essence ne s'applique à cet objet.",
   "No Perfect or Corrupted essence applies to this item.": "Aucune essence parfaite ou corrompue ne s'applique à cet objet.",
   "Turns the item Rare and adds the guaranteed modifier.": "Rend l'objet rare et ajoute le modificateur garanti.",
-  "Removes {side} at random, then adds the guaranteed modifier.": "Retire {side} au hasard, puis ajoute le modificateur garanti.",
   "a prefix": "un préfixe",
   "a suffix": "un suffixe",
   "a modifier": "un modificateur",
@@ -1277,7 +1302,6 @@ const FR: Record<string, string> = {
   "Omen of Putrefaction: replaces every modifier with up to 6 Unrevealed ones and corrupts the item.":
     "Omen of Putrefaction : remplace tous les modificateurs par jusqu'à 6 non révélés et corrompt l'objet.",
   "Guaranteed {lord} modifier (weapons and jewellery).": "Modificateur de {lord} garanti (armes et bijoux).",
-  "The current modifiers are replaced: the item gets 4 new random ones.": "Les modificateurs actuels sont remplacés : l'objet en reçoit 4 nouveaux.",
   "Omen: the item gets the maximum number of prefixes.": "Omen : l'objet reçoit le nombre maximal de préfixes.",
   "Omen: the item gets the maximum number of suffixes.": "Omen : l'objet reçoit le nombre maximal de suffixes.",
   "No free affix: a Magic item has 1 prefix and 1 suffix at most.": "Aucun affixe libre : un objet magique a au plus 1 préfixe et 1 suffixe.",
@@ -1289,8 +1313,6 @@ const FR: Record<string, string> = {
   "Omen: adds two modifiers.": "Omen : ajoute deux modificateurs.",
   "Omen: catalyst quality is consumed to favour its modifier type.": "Omen : la qualité de catalyseur est consommée pour favoriser son type de modificateur.",
   "No {side} to remove.": "Aucun {side} à retirer.",
-  "Removes the lowest level modifier first: its family can come back too.":
-    "Retire d'abord le modificateur de plus bas niveau : sa famille peut revenir aussi.",
   "Removes a random {side} first: the removed one's family can come back too.":
     "Retire d'abord un {side} aléatoire : la famille retirée peut revenir aussi.",
   modifier: "modificateur",
@@ -2603,17 +2625,120 @@ const FR: Record<string, string> = {
   "How close to the best roll": "Part du maximum possible",
   "Optional, off by default: beside each modifier, a small percentage tells how close its value is to the best one possible on that base, all tiers together. A poor T1 and a perfect T1 no longer look the same. Turn it on in Options → Item check.": "Facultatif, désactivé par défaut : à côté de chaque modificateur, un petit pourcentage dit où en est sa valeur par rapport à la meilleure possible sur cette base, tous tiers confondus. Un T1 mal tombé et un T1 parfait n'ont plus l'air identiques. À activer dans Options → Vérif. des objets.",
   "Options → Item check can show a percentage beside each modifier, off by default: its value divided by the best one possible on this base, all tiers together. When the item level is too low for the best tier, the best stays the same and the hover text gives what this level allows. With several values, it is their average. The gear score doesn't use it.": "Options → Vérif. des objets peut afficher un pourcentage à côté de chaque modificateur, désactivé par défaut : sa valeur divisée par la meilleure possible sur cette base, tous tiers confondus. Quand le niveau d'objet est trop bas pour le meilleur tier, le maximum reste le même et le survol donne ce que ce niveau permet. Avec plusieurs valeurs, c'est leur moyenne. Le score d'équipement n'en tient pas compte.",
+  "1 more line": "1 ligne de plus",
+  "Also searched with: {list}. Full shows them.": "Aussi dans la recherche : {list}. Complète les affiche.",
+  "Asking prices, not sales: it may sell for less.": "Prix demandés, pas des ventes : il peut se vendre moins cher.",
+  "Asking the trade site for similar items.": "Recherche d'objets semblables sur le site d'échange.",
+  "Cheapest listings": "Annonces les moins chères",
+  "From {n} sellers: each one counts once in the price.": "De {n} vendeurs : chacun compte une seule fois dans le prix.",
+  "Full": "Complète",
+  "Full: every filter and option": "Complète : tous les filtres et toutes les options",
+  "Full: every filter and option.": "Complète : tous les filtres et toutes les options.",
+  "No listing passes all of these filters together. Untick one, then press Search prices.": "Aucune annonce ne passe tous ces filtres à la fois. Décochez-en un, puis cliquez sur Chercher les prix.",
+  "No usable price": "Aucun prix utilisable",
+  "None of the listings read has a price that can be shown here.": "Aucune des annonces lues n'a de prix affichable ici.",
+  "Not sorted by price": "Pas trié par prix",
+  "Nothing like it for sale": "Rien de semblable en vente",
+  "One search on the trade site's exchange.": "Une seule recherche sur l'échange du site.",
+  "Or keep one or two lines ticked below, then press Search prices.": "Ou gardez une ou deux lignes cochées ci-dessous, puis cliquez sur Chercher les prix.",
+  "Price check view": "Vue de la vérification des prix",
+  "Searched with": "Recherche faite avec",
+  "Show the sellers": "Afficher les vendeurs",
+  "Simple": "Simple",
+  "Simple: the price at a glance.": "Simple : le prix d'un coup d'œil.",
+  "Simple: the price, what it is based on and the cheapest listings": "Simple : le prix, d'où il vient et les annonces les moins chères",
+  "Suggested price": "Prix conseillé",
+  "The Simple and Full buttons at the top of the price check change it too: your last choice is kept. The settings below apply to both views.": "Les boutons Simple et Complète, en haut de la vérification des prix, la changent aussi : votre dernier choix est gardé. Les réglages ci-dessous valent pour les deux vues.",
+  "The ticks changed: press Search prices for a new price.": "Les coches ont changé : cliquez sur Chercher les prix pour un nouveau prix.",
+  "The {n} cheapest ask": "Les {n} moins chères demandent",
+  "The {n} for sale ask": "Les {n} en vente demandent",
+  "from {min}": "à partir de {min}",
+  "listed {age} ago": "annoncé il y a {age}",
+  "poe.ninja price, updated {age} ago. The game's exchange can differ.": "Prix de poe.ninja, mis à jour il y a {age}. La bourse du jeu peut différer.",
+  "up to {max}": "jusqu'à {max}",
+  "{low} to {high}": "{low} à {high}",
+  "{n} for sale": "{n} en vente",
+  "{n} left out: the rate of their currency isn't known.": "{n} laissée(s) de côté : le taux de leur devise n'est pas connu.",
+  "{n} more lines": "{n} lignes de plus",
+  "{n} uniques share this base: Full lists them.": "{n} uniques partagent cette base : Complète en donne la liste.",
+  "Many similar listings": "Beaucoup d'annonces semblables",
+  "Some similar listings": "Quelques annonces semblables",
+  "Few listings": "Peu d'annonces",
+  "Prices far apart": "Prix très écartés",
+  "Very broad search": "Recherche très large",
+  "Too few sellers": "Trop peu de vendeurs",
+  "With fewer than 5 sellers, a price would be a guess.": "Avec moins de 5 vendeurs, un prix serait une devinette.",
+  "Prices too far apart": "Prix trop écartés",
+  "No single price stands for these listings: compare them with your item.": "Aucun prix ne résume ces annonces : comparez-les avec votre objet.",
+  "Can't be compared": "Comparaison impossible",
+  "Most of these listings ask for currencies whose rate isn't known.": "La plupart de ces annonces demandent des devises dont le taux n'est pas connu.",
+  "{n} listings match the ticked lines, so your item may be worth more. Tick more lines for a more accurate price.": "{n} annonces correspondent aux lignes cochées : votre objet vaut peut-être plus. Cochez plus de lignes pour un prix plus précis.",
+  "Price check: simple view": "Vérification des prix : vue simple",
+  "A shorter price check: one suggested price, the prices it comes from, a few lines to tick and the four cheapest listings with their gear score. The suggested price is the middle one of what the cheapest sellers ask, not what items sold for. When the listings can't give a fair one, it says why instead. Choose Simple or Full under the item's name: your choice is kept.": "Une vérification des prix plus courte : un prix conseillé, les prix dont il vient, quelques lignes à cocher et les quatre annonces les moins chères avec leur score d'équipement. Le prix conseillé est celui du milieu parmi ce que demandent les vendeurs les moins chers, pas le prix de vente réel. Quand les annonces ne permettent pas d'en donner un correct, elle dit pourquoi. Choisissez Simple ou Complète sous le nom de l'objet : votre choix est gardé.",
+  "Simple and Full, under the item's name, change the view at any moment: the search, its prices and your ticks stay, and nothing is sent to the trade site. Your last choice is kept; Options → Price check has it too. A new player starts in Simple; if you used LazyPoe2 before, yours stays Full until you change it.": "Simple et Complète, sous le nom de l'objet, changent la vue à tout moment : la recherche, ses prix et vos coches restent, et rien n'est envoyé au site d'échange. Votre dernier choix est gardé ; il est aussi dans Options → Prix. Un nouveau joueur commence en Simple ; si vous utilisiez déjà LazyPoe2, la vôtre reste Complète tant que vous ne la changez pas.",
+  "Simple shows a suggested price: the middle one of the 10 cheapest listings, each seller counted once, currencies compared at poe.ninja's rates. These are asking prices, not sales: the item may sell for less, or not at all.": "Simple affiche un prix conseillé : celui du milieu des 10 annonces les moins chères, chaque vendeur compté une fois, les devises comparées aux taux de poe.ninja. Ce sont des prix demandés, pas des ventes : l'objet peut se vendre moins cher, ou pas du tout.",
+  "There is no suggested price with fewer than 5 sellers, prices too far apart, or currencies whose rate isn't known. The listings stay under it: compare them with yours.": "Il n'y a pas de prix conseillé avec moins de 5 vendeurs, des prix trop écartés ou des devises au taux inconnu. Les annonces restent en dessous : comparez-les avec votre objet.",
+  "Very broad search, beside the price of a rare or magic item, means that more than 200 listings match, not that their prices are far apart. The cheapest ones may have little in common with your item, which may be worth more: tick more lines for a more accurate price.": "Recherche très large, à côté du prix d'un objet rare ou magique, veut dire que plus de 200 annonces correspondent, pas que leurs prix sont écartés. Les moins chères ont peut-être peu en commun avec votre objet, qui vaut peut-être plus : cochez plus de lignes pour un prix plus précis.",
+  "In Simple, a line says which filters count in the search without being shown there. Currency shows poe.ninja's price first, and asks for the trade site's sellers only when you press Show the sellers.": "En Simple, une ligne dit quels filtres comptent dans la recherche sans y être affichés. Pour les monnaies, le prix de poe.ninja vient d'abord ; les vendeurs du site d'échange ne sont demandés que si vous cliquez sur Afficher les vendeurs.",
+  "The words of this item's language couldn't be loaded. Please try again.": "Les mots de la langue de cet objet n'ont pas pu être chargés. Veuillez réessayer.",
+  "{language} couldn't be loaded.": "Impossible de charger {language}.",
+  "Try again": "Réessayer",
+  "First setup": "Premier réglage",
+  "Language, main shortcuts and the price check's default view, on one screen. Your settings stay as they are until you change one.": "Langue, raccourcis principaux et vue par défaut de la vérification des prix, sur un seul écran. Vos réglages restent tels quels tant que vous n'en changez pas un.",
+  "Open the setup": "Ouvrir le premier réglage",
+  "Once, when LazyPoe2 first opens: your language, the main shortcuts, and which price check opens by default, Simple or Full. Each choice is saved at once and you can skip at any time. Open it again at the top of the options.": "Une seule fois, à la première ouverture de LazyPoe2 : votre langue, les raccourcis principaux et la vue par défaut de la vérification des prix, Simple ou Complète. Chaque choix est enregistré aussitôt et vous pouvez passer à tout moment. Rouvrez-le en haut des options.",
+  "For a new player, four short steps: language, shortcuts, price check, then how to try it. Next and Back move between them.": "Pour un nouveau joueur, quatre courtes étapes : la langue, les raccourcis, la vérification des prix, puis comment l'essayer. Suivant et Retour passent de l'une à l'autre.",
+  "If you already used LazyPoe2, one screen shows your settings as they are: Keep these settings closes it without changing anything, Change opens one of them, Go step by step goes through them all.": "Si vous utilisiez déjà LazyPoe2, un seul écran montre vos réglages tels qu'ils sont : Garder ces réglages le ferme sans rien changer, Modifier en ouvre un, Étape par étape les passe tous en revue.",
+  "Each choice is saved as you make it. Skip setup, or the window's cross, ends it: it doesn't open by itself again. Open the setup, at the top of the options, brings it back.": "Chaque choix est enregistré au moment où vous le faites. Passer, ou la croix de la fenêtre, y met fin : il ne s'ouvre plus tout seul. Ouvrir le premier réglage, en haut des options, le ramène.",
+  "It never opens over the game: if the game runs, it waits until you close it or open LazyPoe2 yourself. When you go back to the game half way, it waits where you were. What's new comes after it.": "Il ne s'ouvre jamais par-dessus le jeu : si le jeu tourne, il attend que vous le fermiez ou que vous ouvriez LazyPoe2 vous-même. Si vous retournez au jeu en cours de route, il attend là où vous en étiez. Les nouveautés viennent après.",
+  "Try it": "Essayer",
+  "Welcome to LazyPoe2": "Bienvenue dans LazyPoe2",
+  "Three quick choices, already filled in. You can skip at any time.": "Trois choix rapides, déjà remplis. Vous pouvez passer à tout moment.",
+  "Language of LazyPoe2": "Langue de LazyPoe2",
+  "translated by AI": "traduit par une IA",
+  "Your game can be in any of these languages: items are read whatever you choose here.": "Votre jeu peut être dans n'importe laquelle de ces langues : les objets sont lus quel que soit votre choix ici.",
+  "What sellers ask for an item like yours.": "Ce que demandent les vendeurs pour un objet comme le vôtre.",
+  "Its modifiers, and how good each one is.": "Ses modificateurs, et ce que vaut chacun.",
+  "Opens the item's search in your browser.": "Ouvre la recherche de l'objet dans votre navigateur.",
+  "Closes what LazyPoe2 shows over the game.": "Ferme ce que LazyPoe2 affiche par-dessus le jeu.",
+  "Your shortcuts": "Vos raccourcis",
+  "In game, put the mouse on an item, then press one of these. To change one, click its key, then press the new key or mouse button.": "En jeu, placez la souris sur un objet, puis appuyez sur l'une de ces touches. Pour en changer une, cliquez dessus, puis appuyez sur la nouvelle touche ou le nouveau bouton de souris.",
+  "Another overlay running? Use keys it doesn't use. Every shortcut is in Options → Shortcuts.": "Un autre overlay tourne ? Prenez des touches qu'il n'utilise pas. Tous les raccourcis sont dans Options → Raccourcis.",
+  "One suggested price and the cheapest listings.": "Un prix conseillé et les annonces les moins chères.",
+  "Every filter and option, and the listings beside them.": "Tous les filtres et toutes les options, avec les annonces à côté.",
+  "Price check: which view opens by default?": "Vérification des prix : quelle vue ouvrir par défaut ?",
+  "Price check: view opened by default": "Vérification des prix : vue ouverte par défaut",
+  "Change it at any time with the Simple and Full buttons at the top of the price check, or in Options → Price check.": "Changez-la à tout moment avec les boutons Simple et Complète en haut de la vérification des prix, ou dans Options → Prix.",
+  "Press {price} to see its price, or {mod} to see its modifiers.": "Appuyez sur {price} pour voir son prix, ou sur {mod} pour voir ses modificateurs.",
+  "Press {price} to see its price.": "Appuyez sur {price} pour voir son prix.",
+  "Press {mod} to see its modifiers.": "Appuyez sur {mod} pour voir ses modificateurs.",
+  "Move the mouse away to close the overlay. Hold {keep} to keep it open.": "Éloignez la souris pour fermer l'overlay. Maintenez {keep} pour le garder ouvert.",
+  "Move the mouse away to close the overlay.": "Éloignez la souris pour fermer l'overlay.",
+  "Ready. Try it now": "C'est prêt. Essayez maintenant",
+  "Go back to the game and put the mouse on an item, in your inventory or your stash.": "Retournez au jeu et placez la souris sur un objet, dans votre inventaire ou votre coffre.",
+  "Where is LazyPoe2?": "Où est LazyPoe2 ?",
+  "In the tray, near the Windows clock. Click its icon to open this window.": "Dans la zone de notification, près de l'horloge de Windows. Cliquez sur son icône pour ouvrir cette fenêtre.",
+  "Your settings, at a glance": "Vos réglages, en un coup d'œil",
+  "These are your settings now. One click keeps them all.": "Voici vos réglages actuels. Un clic les garde tous.",
+  "Go step by step": "Étape par étape",
+  "Keep these settings": "Garder ces réglages",
+  "Skip setup": "Passer",
+  "Back to your settings": "Retour à vos réglages",
+  "Next": "Suivant",
+  "Finish": "Terminer",
 };
 
-const DICTIONARIES: Record<Exclude<Language, "en">, Record<string, string>> = { fr: FR, es: ES, ru: RU, ko: KO, "zh-Hant": ZH_HANT };
+const DICTIONARIES: Partial<Record<Language, Texts>> = { fr: FR, es: ES };
 
 /**
  * Templates with values, as regular expressions (built once): both dictionaries have the same keys.
  * The one with the most fixed text first: "{pay} {currency} for {get}" would take any sentence with "for".
  */
 const fixedLength = (k: string) => k.replace(/\{\w+\}/g, "").length;
+/** Two values around one word: it would take any text with "to". Its values are always passed. */
+const NEVER_MATCHED = "{low} to {high}";
 const TEMPLATES = Object.keys(FR)
-  .filter((k) => k.includes("{"))
+  .filter((k) => k.includes("{") && k !== NEVER_MATCHED)
   .sort((a, b) => fixedLength(b) - fixedLength(a))
   .map((k) => {
     const names: string[] = [];
@@ -2668,30 +2793,17 @@ function matchSentence(sentence: string, texts: Record<string, string>): string 
  * sentence by sentence when it matches the dictionary, and kept in English otherwise.
  */
 export function t(english: string, vars?: Record<string, string | number>): string {
-  if (language.value === "en") return vars ? fill(english, vars) : english;
   const texts = DICTIONARIES[language.value];
+  if (!texts) return vars ? fill(english, vars) : english;
   if (vars) return fill(texts[english] ?? english, vars);
+  // Not translated yet: a template such as "{pay} {currency} for {get}" would translate one word of it.
+  if (PENDING.has(english)) return english;
   const whole = matchSentence(english, texts);
   if (whole) return whole;
   const sentences = english.split(/(?<=[.!?])\s+/);
   if (sentences.length < 2) return english;
   return sentences.map((s) => matchSentence(s, texts) ?? s).join(language.value === "zh-Hant" ? "" : " "); // No space after a full-width "。".
 }
-
-/** Game name (currency, omen, essence, bone) in the current interface language. */
-export function gameName(english: string): string {
-  const local = localData(modData, language.value);
-  return local?.names[english] ?? uniqueNames(local).get(english) ?? modData.wellUniques?.[english]?.names[language.value] ?? english;
-}
-const UNIQUES = new WeakMap<object, Map<string, string>>();
-/** The unique items' names, English to local. */
-function uniqueNames(local: LocalData | undefined): Map<string, string> {
-  if (!local?.uniques) return NO_NAMES;
-  let names = UNIQUES.get(local);
-  if (!names) UNIQUES.set(local, (names = new Map(Object.entries(local.uniques).map(([name, english]) => [english, name]))));
-  return names;
-}
-const NO_NAMES = new Map<string, string>();
 
 /**
  * Units and short names written beside a number, where a language has its own; as in English elsewhere.
@@ -2715,41 +2827,3 @@ const SHORT: Partial<Record<Language, Record<string, string>>> = {
   },
 };
 export const short = (text: string) => SHORT[language.value]?.[text] ?? text;
-
-/** Item class ("Body Armours") in the current interface language, in English where the data has no name for it. */
-export const className = (english: string) => {
-  const classes = localData(modData, language.value)?.classes;
-  if (!classes) return english;
-  return Object.keys(classes).find((local) => classes[local] === english) ?? t(english);
-};
-
-/** Mod text in the current interface language; the parts of a hybrid ("… / …") one by one. */
-export const modText = (english: string) => {
-  const local = localData(modData, language.value);
-  const whole = frenchModText(english, local);
-  return whole === english ? english.split(" / ").map((part) => frenchModText(part, local)).join(" / ") : whole;
-};
-const LOCAL_MARK: Partial<Record<Language, string>> = { ko: "(특정)", "zh-Hant": " (部分)" };
-/**
- * The trade site's own names and modifiers in the interface language, for the languages whose data has them
- * all (a file in data/local); undefined for the others, which keep the site's English texts.
- */
-export function tradeTexts(): { language: string; text: (english: string) => string } | undefined {
-  const local = localData(modData, language.value);
-  if (!local?.uniques) return undefined;
-  return {
-    language: language.value,
-    text: (english) => {
-      const name = local.pseudo?.[english] ?? gameName(english);
-      if (name !== english) return name;
-      // The Korean and Chinese sites mark a modifier of the item itself as the English one does.
-      const mark = LOCAL_MARK[language.value];
-      const bare = mark && english.endsWith(" (Local)") ? english.slice(0, -8) : english;
-      const text = modText(bare);
-      return text === bare ? localInstilled(english, language.value) ?? english : bare === english ? text : text + mark;
-    },
-  };
-}
-/** Mod text in the copied item's language when it isn't English, else in the interface language. */
-export const itemModText = (english: string, itemLanguage?: string) =>
-  frenchModText(english, localData(modData, itemLanguage) ?? localData(modData, language.value));

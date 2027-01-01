@@ -4,7 +4,8 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { modData } from "../mod-data";
 import { tierClass } from "../glass";
-import { gameName, t } from "../i18n";
+import { t } from "../i18n";
+import { gameName } from "../i18n-game";
 import { frenchModText, localData } from "../item/french";
 import type { ParsedItem } from "../item/parser";
 import { readTiers, wellFamilies, wellText, type TierMatch } from "../item/screen-families";

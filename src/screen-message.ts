@@ -1,5 +1,6 @@
 // What a screen read says above the tiers: the item they are for, or what to do when it isn't known.
-import { gameName, t } from "./i18n";
+import { t } from "./i18n";
+import { gameName } from "./i18n-game";
 import type { ScreenTarget, TierMatch } from "./item/screen-families";
 import type { Settings, ShortcutId } from "./settings";
 

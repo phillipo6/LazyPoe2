@@ -1,4 +1,5 @@
 // Which changed lines of a comparison are better (green), worse (red) or left without a judgement.
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import { modData as data, readItem } from "../mod-data";
 import { betterDirections, oneWay } from "./compare-benefit";

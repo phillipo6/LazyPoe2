@@ -111,7 +111,7 @@
   --sel: #f3ddab; --sel-pane: rgb(243 221 171 / var(--ink-glass)); --main1: rgb(243 219 160 / var(--ink-glass)); --main2: rgb(220 183 101 / var(--ink-glass)); --focus: #ffe3a3;
   --prefix: rgb(32 33 74 / var(--glass)); --prefix-lit: rgb(71 75 176 / var(--glass)); --suffix: rgb(56 24 58 / var(--glass)); --suffix-lit: rgb(129 51 127 / var(--glass));
   --plain: rgb(35 29 46 / var(--glass)); --plain-lit: rgb(81 69 106 / var(--glass));
-  --head-r: 16; --head-g: 13; --head-b: 20; --head-art: url("./assets/amethyst-rune-texture.png"); --head-art-size: 46em auto; --head-art-place: 100% 0;
+  --head-r: 16; --head-g: 13; --head-b: 20; --head-art: url("./assets/amethyst-rune-texture.webp"); --head-art-size: 46em auto; --head-art-place: 100% 0;
   --price-bars: #f0cf85;
 }
 

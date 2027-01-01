@@ -5,6 +5,7 @@ import type { ReadSlot } from "./reader";
 import type { PlayedMark } from "./played";
 import { migrateV1 } from "./migrate";
 import { packArchive, unpackArchive } from "./archive-file";
+import { setOwnItem } from "../storage-room";
 import { CURRENCY, TAB_NAMES, type TabKind } from "./tab-kinds";
 
 /** `kind`: which of the game's fixed tabs it is; none: a Currency tab, the only kind there was. There can be
@@ -33,7 +34,7 @@ export const SECOND_KEY = "lazypoe2-wealth-v2";
 export const OLD_KEY = "lazypoe2-wealth-v1";
 /** Points kept in each league: the oldest ones of that league go first. A dozen tabs make a dozen points. */
 export const RETENTION = 600;
-/** Characters kept: the WebView refuses a little over 5 million in all, and the mod data takes over 2. Beyond, the oldest points go. */
+/** Characters kept: the WebView refuses a little over 5 million in all (see storage-room.ts). Beyond, the oldest points go. */
 const MAX_SIZE = 2_000_000;
 
 export const latest = <T>(list: T[]): T | undefined => list[list.length - 1];
@@ -162,7 +163,7 @@ const isArchive = (a: Archive | null): a is Archive =>
     Object.values(p.readings).every((r) => r && Number.isFinite(r.at) && !!r.counts && Object.values(r.counts).every(isCount)));
 
 /** Reads the archive. The first time, an older format is converted; its own entry is never written to. */
-export function loadArchive(storage: Pick<Store, "getItem" | "setItem">): Archive {
+export function loadArchive(storage: Store): Archive {
   const raw = storage.getItem(STORAGE_KEY);
   const second = raw === null ? storage.getItem(SECOND_KEY) : null;
   const first = raw === null && second === null ? storage.getItem(OLD_KEY) : null;
@@ -178,13 +179,13 @@ export function loadArchive(storage: Pick<Store, "getItem" | "setItem">): Archiv
 }
 
 /** What was saved: the archive, without its oldest points if it was too large. */
-export function saveArchive(storage: Pick<Store, "setItem">, archive: Archive): Archive {
+export function saveArchive(storage: Store, archive: Archive): Archive {
   let text = packArchive(archive);
   while (text.length > MAX_SIZE && archive.points.length > 1) {
     archive = { ...archive, points: archive.points.slice(Math.ceil(archive.points.length / 20)) };
     text = packArchive(archive);
   }
-  storage.setItem(STORAGE_KEY, text);
+  setOwnItem(storage, STORAGE_KEY, text);
   return archive;
 }
 

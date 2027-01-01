@@ -1,4 +1,5 @@
 // A trade listing against the copied item, with real answers of the trade site (December 2026).
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import { modData as data, readItem } from "../mod-data";
 import { comparable, compareListing } from "./compare-listing";

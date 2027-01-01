@@ -11,13 +11,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowDisplayAffinity, IsWindowVisible, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WINDOW_DISPLAY_AFFINITY,
 };
 
-#[derive(Serialize)]
-pub struct Capture {
-    width: i32,
-    height: i32,
-    data: Vec<u8>,
-    /// The whole game window: the image can be only its left part.
-    game: Size,
+/// The image as bytes, 20 MB at 3440x1440 (as JSON, three times that and a quarter of a second to read): its width and height, those of the
+/// whole game window (the image can be only its left part), then its pixels. Read by src/wealth/capture.ts.
+fn packed(image: &Image, game: &Size) -> Vec<u8> {
+    let sizes = [image.width, image.height, game.width, game.height];
+    let mut bytes = Vec::with_capacity(16 + image.pixels.len());
+    bytes.extend(sizes.into_iter().flat_map(i32::to_le_bytes));
+    bytes.extend_from_slice(&image.pixels);
+    bytes
 }
 
 #[derive(Clone, Serialize)]
@@ -130,7 +131,7 @@ impl Drop for Excluded {
 }
 
 #[tauri::command]
-pub async fn wealth_capture(app: AppHandle) -> Result<Capture, String> {
+pub async fn wealth_capture(app: AppHandle) -> Result<tauri::ipc::Response, String> {
     let busy = crate::Busy::start(&BUSY).ok_or("A Refresh is already running.")?;
     tauri::async_runtime::spawn_blocking(move || {
         let _busy = busy;
@@ -143,7 +144,7 @@ pub async fn wealth_capture(app: AppHandle) -> Result<Capture, String> {
         let game = Size { width: area.width, height: area.height };
         let area = capture_area(area)?;
         let _excluded = Excluded::new(app.webview_windows().values().filter_map(|w| w.hwnd().ok()).map(|h| h.0 as isize))?;
-        crate::ocr::capture(area).map(|image| Capture { width: image.width, height: image.height, data: image.pixels, game })
+        crate::ocr::capture(area).map(|image| tauri::ipc::Response::new(packed(&image, &game)))
     }).await.map_err(|e| e.to_string())?
 }
 
@@ -174,6 +175,14 @@ mod tests {
         assert_eq!(size(2560, 1377), Ok((-7, 5, 895, 1032)));
         assert_eq!(size(1920, 1079), Err("The game is 1079 px high: only heights from 1080 to 2880 are supported.".into()));
         assert!(size(5120, 2881).is_err());
+    }
+
+    #[test]
+    fn an_image_sent_as_bytes_says_its_sizes_first() {
+        let image = Image { width: 2, height: 1, pixels: (1..=8).collect() };
+        let bytes = packed(&image, &Size { width: 3840, height: 2160 });
+        // The same bytes as in src/wealth/capture.test.ts.
+        assert_eq!(bytes, [2, 0, 0, 0, 1, 0, 0, 0, 0, 15, 0, 0, 112, 8, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
     #[test]

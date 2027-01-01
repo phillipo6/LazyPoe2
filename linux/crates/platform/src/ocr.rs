@@ -299,15 +299,17 @@ pub fn load(png: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
     Ok((width, height, pixels))
 }
 
-/// BGRA pixels as a PNG, without their alpha.
-pub fn save(width: u32, height: u32, pixels: &[u8]) -> Result<Vec<u8>, String> {
-    let rgb: Vec<u8> = pixels.as_chunks::<4>().0.iter().flat_map(|&[b, g, r, _]| [r, g, b]).collect();
+/// BGRA pixels as a PNG, with their alpha or without.
+pub fn save(width: u32, height: u32, pixels: &[u8], alpha: bool) -> Result<Vec<u8>, String> {
+    let channels = if alpha { 4 } else { 3 };
+    let data: Vec<u8> =
+        pixels.as_chunks::<4>().0.iter().flat_map(|&[b, g, r, a]| [r, g, b, a].into_iter().take(channels)).collect();
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, width, height);
-    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_color(if alpha { png::ColorType::Rgba } else { png::ColorType::Rgb });
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
-    writer.write_image_data(&rgb).map_err(|e| e.to_string())?;
+    writer.write_image_data(&data).map_err(|e| e.to_string())?;
     writer.finish().map_err(|e| e.to_string())?;
     Ok(out)
 }
@@ -315,6 +317,13 @@ pub fn save(width: u32, height: u32, pixels: &[u8]) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_saved_image_keeps_its_transparency_only_when_asked() {
+        let pixels = [10, 20, 30, 0, 40, 50, 60, 128];
+        assert_eq!(load(&save(2, 1, &pixels, true).unwrap()).unwrap(), (2, 1, pixels.to_vec()));
+        assert_eq!(load(&save(2, 1, &pixels, false).unwrap()).unwrap().2, [10, 20, 30, 255, 40, 50, 60, 255]);
+    }
 
     /// `fixtures/lines.png`: lines as the game writes them, small, coloured, over a picture.
     #[test]

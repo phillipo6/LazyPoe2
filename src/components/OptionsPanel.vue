@@ -24,6 +24,7 @@ import LeagueSetting from "./LeagueSetting.vue";
 import ChatCommandSettings from "./ChatCommandSettings.vue";
 
 const props = defineProps<{ startUnlock?: boolean; startSearch?: { text: string } | null }>();
+const emit = defineEmits<{ openSetup: [] }>();
 
 interface Section {
   id: string;
@@ -279,6 +280,13 @@ watch(
     <button v-for="s in foundSections" :key="s.id" @click="goToSection(s.id)">{{ t(s.title) }}</button>
   </div>
   </div>
+  <section v-if="!found" class="pane setup-again">
+    <span>
+      <span class="name">{{ t("First setup") }}</span>
+      <span class="help">{{ t("Language, main shortcuts and the price check's default view, on one screen. Your settings stay as they are until you change one.") }}</span>
+    </span>
+    <button type="button" @click="emit('openSetup')">{{ t("Open the setup") }}</button>
+  </section>
   <section class="customize option pane">
     <p class="tip customize-help">{{ t("Choose which sections appear in Options.") }}</p>
     <div class="customize-actions">
@@ -349,6 +357,11 @@ watch(
 
 <style scoped>
 .customize { content-visibility: visible; contain-intrinsic-size: none; }
+.setup-again { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: 0.4em; padding: 0.6em 0.95em; }
+.setup-again :is(.name, .help) { display: block; }
+.setup-again .name { color: var(--text); font-weight: 800; }
+.setup-again .help { margin-top: 0.15em; color: var(--muted); font-size: calc(var(--u) * 0.9); line-height: 1.35; }
+.setup-again button { flex: none; }
 .customize-actions { display: flex; flex-wrap: wrap; gap: 0.4em; padding: 0.35em 0; }
 .section-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 0 1em; }
 .tip { color: var(--muted); font-size: calc(var(--u) * 0.9); margin: 0 0 0.6em; }

@@ -95,7 +95,6 @@ function loadSnapshot(): Snapshot | null {
   }
 }
 
-/** Trade leagues, without the leftovers of the game's Early Access. */
 // Prices fetched in another window (the options' refresh button): shown here too.
 window.addEventListener("storage", (e) => {
   if (e.key === STORAGE_KEY) prices.snapshot = loadSnapshot();
@@ -107,10 +106,23 @@ function adoptNewer() {
   if (stored && (!prices.snapshot || stored.fetchedAt > prices.snapshot.fetchedAt || (stored.league === prices.snapshot.league && stored.fetchedAt === prices.snapshot.fetchedAt && (stored.categories ?? 0) > (prices.snapshot.categories ?? 0)))) prices.snapshot = stored;
 }
 
+/** After a refusal, how long the leagues already known are kept before asking again. */
+const LEAGUES_RETRY = 5 * 60 * 1000;
+/** From when the leagues are asked again: a new one can start while the app runs. */
+let leaguesUntil = Infinity;
+let askingLeagues: Promise<PriceLeague[]> | null = null;
+/** Trade leagues, without the leftovers of the game's Early Access. Asked at most once an hour. */
 export async function loadLeagues(): Promise<PriceLeague[]> {
-  if (!prices.leagues.length) {
-    const all = await invoke<PriceLeague[]>("price_leagues");
-    prices.leagues = all.filter((l) => !/early access/i.test(l.name));
+  if (prices.leagues.length && Date.now() < leaguesUntil) return prices.leagues;
+  try {
+    const all = await (askingLeagues ??= invoke<PriceLeague[]>("price_leagues").finally(() => (askingLeagues = null)));
+    const leagues = all.filter((l) => !/early access/i.test(l.name));
+    if (!leagues.length && prices.leagues.length) throw new Error("poe.ninja lists no league");
+    prices.leagues = leagues;
+    leaguesUntil = Date.now() + MAX_AGE;
+  } catch (e) {
+    if (!prices.leagues.length) throw e;
+    leaguesUntil = Date.now() + LEAGUES_RETRY;
   }
   return prices.leagues;
 }
@@ -331,6 +343,17 @@ export function priceLabel(name: string, units: string[], count = 1): string {
   return PRICE_UNITS.filter((u) => units.includes(u.id) && Number.isFinite(s.units[u.id]) && s.units[u.id]! > 0)
     .map((u) => `${formatPrice((value * count) / s.units[u.id]!)} ${u.short}`)
     .join(" · ");
+}
+
+/** The same price in one unit, the one it reads best in: the smallest number that isn't under 1, else the largest.
+ *  Never a currency in itself, when there is another. */
+export function unitPrice(name: string, units: string[], count = 1): { amount: number; unit: PriceUnit } | undefined {
+  const s = prices.snapshot, value = s?.values[name];
+  if (!s || value === undefined || !Number.isFinite(value) || value <= 0) return undefined;
+  const each = PRICE_UNITS.filter((u) => units.includes(u.id) && Number.isFinite(s.units[u.id]) && s.units[u.id]! > 0)
+    .filter((u, _, all) => u.name !== name || all.length === 1)
+    .map((u) => ({ amount: (value * count) / s.units[u.id]!, unit: u.id })).sort((a, b) => a.amount - b.amount);
+  return each.find((p) => p.amount >= 1) ?? each[each.length - 1];
 }
 
 export function formatPrice(v: number): string {

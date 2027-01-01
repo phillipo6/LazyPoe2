@@ -1,4 +1,5 @@
 // Items copied from a Russian game (sources and licences: fixtures/ru/README.md).
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import { modData, readItem } from "../mod-data";
 import { compareEffects, compareTotals } from "./compare-effects";

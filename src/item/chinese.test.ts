@@ -1,4 +1,5 @@
 // Items copied from a Traditional Chinese game (what the texts are: fixtures/zh-Hant/README.md).
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import zh from "../data/local/zh-Hant.json";
 import instilling from "../data/instilling.json";

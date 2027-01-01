@@ -10,7 +10,8 @@ import { activeProfile, mapModTexts, markCount, markOf, withMark, withProfile, t
 import { marksOf, STAT_ICONS, statColors, STATS, statName, withoutStats, withStat, withStats, type StatMark, type WaystoneStat } from "../item/waystone-stats";
 import StatLimits from "./StatLimits.vue";
 import { remembered } from "../options-place";
-import { language, modText, t } from "../i18n";
+import { language, t } from "../i18n";
+import { modText } from "../i18n-game";
 
 const settings = ref<Settings | null>(null);
 const search = remembered("maps.search", "");

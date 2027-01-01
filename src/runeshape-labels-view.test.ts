@@ -60,9 +60,9 @@ async function open() {
   await flush();
 }
 /** The labels put for these lines, top to bottom, the experimental note left out. */
-async function labels(lines: ScreenLine[], auto = false) {
+async function labels(lines: ScreenLine[]) {
   app.invoke.mockClear();
-  for (const f of [...(app.listeners.get("screen-read") ?? [])]) f({ payload: { lines, error: null, window: "overlay", auto, session: 1 } });
+  for (const f of [...(app.listeners.get("screen-read") ?? [])]) f({ payload: { lines, error: null, window: "overlay", session: 1 } });
   await flush();
   const shown = app.invoke.mock.calls.find(([command]) => command === "show_labels")?.[1] as { labels: { x: number; y: number; text: string; muted: boolean }[] } | undefined;
   return shown?.labels.slice(0, -NOTE).sort((a, b) => a.y - b.y).map(({ y, text, muted }) => ({ y, text, muted }));
@@ -100,12 +100,6 @@ it("shows the price of a gem quoted at its level, on that row only", async () =>
   await open();
   expect(await labels(ROWS)).toEqual(expected("See the price", { 373: "3 ex" }));
 });
-it("keeps every label when the same page is read again, a gem's row missed", async () => {
-  await open();
-  await labels(ROWS);
-  expect(await labels(ROWS, true)).toEqual(expected("See the price"));
-  expect(await labels(ROWS.filter((l) => l.y !== 373 && l.y !== 753), true)).toEqual(expected("See the price"));
-});
 it.each(["fr", "es", "ru", "ko", "zh-Hant"])("says it in the application's language: %s", async (code) => {
   chosen = code;
   await open();
@@ -118,7 +112,7 @@ it("opens the island rumours instead of labels, and labels the next Runeshape wi
   prices.snapshot!.values["Vorana's Logbook"] = 4;
   await open();
   const logbook: ScreenLine = { text: "Vorana's Logbook", x: 190, y: 404, width: 239, height: 27 };
-  const read = (rumours: object | null, lines: ScreenLine[]) => { for (const f of [...app.listeners.get("screen-read")!]) f({ payload: { lines, error: null, window: "overlay", auto: false, session: 2, rumours } }); };
+  const read = (rumours: object | null, lines: ScreenLine[]) => { for (const f of [...app.listeners.get("screen-read")!]) f({ payload: { lines, error: null, window: "overlay", session: 2, rumours } }); };
   app.invoke.mockClear();
   read({ rows: [["Stardrinker..."]], sides: [60, 520] }, [logbook]);
   await flush();
@@ -143,7 +137,7 @@ it.each([1080, 1440, 2160])("puts the prices in a column past the window, never 
   app.invoke.mockClear();
   // The first read missed two rewards: another one has them.
   const reads = [rows.filter((_, i) => i !== 6 && i !== 11), rows.slice(5)];
-  for (const f of [...app.listeners.get("screen-read")!]) f({ payload: { lines: reads[0], error: null, window: "overlay", auto: false, session: 3, runeshape: { reads, row: at(95), side: at(1140), left: at(516) } } });
+  for (const f of [...app.listeners.get("screen-read")!]) f({ payload: { lines: reads[0], error: null, window: "overlay", session: 3, runeshape: { reads, row: at(95), side: at(1140), left: at(516) } } });
   await flush();
   const calls = app.invoke.mock.calls.filter(([command]) => command === "show_labels");
   expect(calls).toHaveLength(1);

@@ -26,8 +26,10 @@ pub enum BitmapPixelFormat {
     Bgra8,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum BitmapAlphaMode {
+    /// The colours as they are, with their transparency.
+    Straight,
     Ignore,
 }
 
@@ -189,7 +191,7 @@ impl BitmapEncoder {
     pub fn SetPixelData(
         &self,
         _: BitmapPixelFormat,
-        _: BitmapAlphaMode,
+        alpha: BitmapAlphaMode,
         width: u32,
         height: u32,
         _dpi_x: f64,
@@ -199,7 +201,8 @@ impl BitmapEncoder {
         if pixels.len() != width as usize * height as usize * 4 {
             return Err(Error::new("the image isn't the size it says"));
         }
-        *self.png.lock().unwrap_or_else(|e| e.into_inner()) = ocr::save(width, height, pixels).map_err(Error::new)?;
+        let png = ocr::save(width, height, pixels, alpha == BitmapAlphaMode::Straight).map_err(Error::new)?;
+        *self.png.lock().unwrap_or_else(|e| e.into_inner()) = png;
         Ok(())
     }
 

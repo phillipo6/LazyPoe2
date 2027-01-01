@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import AppIcon from "./AppIcon.vue";
-// "What's new": once, the first time an updated version starts. The main window opens for it.
+// "What's new": once, the first time an updated version starts. The main window opens for it, unless the game
+// runs: it then waits for its closing, or for the player to open the window.
 // It lists the last 10 releases, the ones new since the last time marked as such.
 import { onMounted, onUnmounted, ref } from "vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getSettings, saveSettings } from "../settings";
 import { DISCORD_URL } from "../links";
 import { RELEASES_URL, recentNotes, unseenNotes, type ReleaseNotes, type Text } from "../whats-new";
 import { language, t } from "../i18n";
 
+/** `setup`: the first setup isn't over; `crash`: an error is shown. Both come before. */
+const props = defineProps<{ setup: boolean; crash: boolean }>();
+
 const notes = ref<ReleaseNotes[]>([]);
 /** Versions new since the last time the app ran. */
 const unseen = ref<Set<string>>(new Set());
 let version = "";
+/** Notes the window should still open for. */
+let unopened = false;
 
 const say = (text: Text) => text[language.value] ?? text.en;
 
@@ -25,6 +32,7 @@ async function markSeen() {
 }
 
 async function close() {
+  unopened = false;
   notes.value = [];
   await markSeen();
 }
@@ -40,10 +48,20 @@ async function openManually() {
   }
 }
 
-onUnmounted(() => window.removeEventListener("show-whats-new", openManually));
+/** Seen only once closed (markSeen): nothing is lost when it can't open now. */
+async function openWindow() {
+  if (unopened && (await invoke<boolean>("open_by_itself", { setup: false }))) unopened = false;
+}
+
+let unlisten: UnlistenFn | undefined;
+let disposed = false;
+onUnmounted(() => { disposed = true; unlisten?.(); window.removeEventListener("show-whats-new", openManually); });
 onMounted(async () => {
   window.addEventListener("show-whats-new", openManually);
   try {
+    const release = await listen("game-closed", () => { if (!props.setup) openWindow().catch(() => {}); });
+    if (disposed) return release();
+    unlisten = release;
     version = await getVersion();
     const settings = await getSettings();
     if (settings.lastSeenVersion === version) return;
@@ -54,10 +72,9 @@ onMounted(async () => {
     }
     unseen.value = new Set(fresh.map((n) => n.version));
     notes.value = recentNotes(version);
-    const window = getCurrentWindow();
-    await window.unminimize();
-    await window.show();
-    await window.setFocus();
+    unopened = true;
+    // The setup opens the window for itself, and these notes follow in it.
+    if (settings.setupDone) await openWindow();
   } catch {
     // Never in the way: without it, the app works as before.
   }
@@ -65,7 +82,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="notes.length" class="backdrop" @click.self="close">
+  <div v-if="notes.length && !setup && !crash" class="backdrop" @click.self="close">
     <div class="dialog" role="dialog">
       <article v-for="n in notes" :key="n.version" :class="{ seen: !unseen.has(n.version) }">
         <p class="kind" :class="n.kind">

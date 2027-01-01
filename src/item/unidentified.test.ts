@@ -1,4 +1,5 @@
 // The price check of an unidentified item: searched by its base and rarity, among unidentified ones.
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import official from "./fixtures/trade-filters-official.json";
 import uniqueBelt from "./fixtures/unique-belt.txt?raw";

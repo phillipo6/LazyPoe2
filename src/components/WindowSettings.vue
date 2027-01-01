@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Startup and how to open the LazyPoe2 window: hot corner (the shortcut is in the Shortcuts section).
 import { onMounted, onUnmounted, ref } from "vue";
-import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { devBuild, useAutostart } from "../autostart";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getSettings, saveSettings, type Settings } from "../settings";
 import { short, t } from "../i18n";
@@ -12,21 +12,7 @@ import LanguagePicker from "./LanguagePicker.vue";
 import ThemePicker from "./ThemePicker.vue";
 
 const settings = ref<Settings | null>(null);
-/** Start with Windows: stored by Windows itself (Run key), not in the settings file. */
-const autostart = ref(false);
-/**
- * Development build: it would register its own exe (target\debug, with a console window) to start
- * with Windows. Only unticking is allowed then.
- */
-const devBuild = import.meta.env.DEV;
-
-async function toggleAutostart() {
-  try {
-    await (autostart.value ? disable() : enable());
-  } finally {
-    autostart.value = await isEnabled();
-  }
-}
+const { autostart, toggleAutostart } = useAutostart();
 
 async function toggleQuitWithGame() {
   if (!settings.value) return;
@@ -46,7 +32,6 @@ function setDelay(e: Event) {
 let unlisten: UnlistenFn | undefined;
 onMounted(async () => {
   settings.value = await getSettings();
-  autostart.value = await isEnabled().catch(() => false);
   unlisten = await listen<Settings>("settings-changed", ({ payload }) => (settings.value = payload));
 });
 onUnmounted(() => unlisten?.());

@@ -19,6 +19,10 @@ import GearScore from "./GearScore.vue";
 import ListingSortNote from "./ListingSortNote.vue";
 import { nextSort, recentAnswers, withSort, type ListingSort } from "../item/listing-sort";
 import ValueSlider from "./ValueSlider.vue";
+import PriceVerdict from "./PriceVerdict.vue";
+import PriceViewSwitch from "./PriceViewSwitch.vue";
+import { simpleRows, withoutRanges } from "../item/simple-rows";
+import type { PriceView } from "../settings";
 import { adjustable } from "../item/value-slider";
 import { gradeColourOf, itemMarks, shownScore, type ItemRules } from "../item/item-rules";
 import { basesTooltip } from "../item/bases-tooltip";
@@ -28,7 +32,8 @@ import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from "vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { modData } from "../mod-data";
-import { t, tradeTexts } from "../i18n";
+import { t } from "../i18n";
+import { tradeTexts } from "../i18n-game";
 import { LEAGUE_UNKNOWN } from "../league";
 import type { ParsedItem } from "../item/parser";
 import {
@@ -40,6 +45,8 @@ import {
   picksAt,
   presetPicks,
   startPercent,
+  boundsAt,
+  itemRarity,
   SALE_TYPES,
   UNKNOWN_BASE,
   NO_UNIDENTIFIED,
@@ -84,10 +91,15 @@ const props = defineProps<{
   scoreLevels?: { min: number | null; max?: number | null; label: string; color?: string; listing?: string }[];
   /** The column beside the filters, where the prices go (none: under the filters). */
   pricesTo?: HTMLElement | null;
+  /** The simple view: the price, a few rows and the cheapest listings, all in one column. Only what is shown
+   *  changes: the same search, ticks and prices as in the full one. */
+  simple?: boolean;
   /** Where the prices go isn't decided yet: they aren't shown under the filters for a moment first. */
   waiting?: boolean;
 }>();
 const emit = defineEmits<{ back: [];
+  /** Simple or Full chosen. */
+  view: [view: PriceView];
   /** Advanced Crafting, on the same item. */
   craft: [];
   /** Advanced Trading, from this search as it is ticked now. */
@@ -275,6 +287,58 @@ function tickAll(on: boolean) {
   for (const r of found.value.rows) next[r.key] = { ...picks.value[r.key], checked: on };
   picks.value = next;
 }
+
+// --- The simple view ---------------------------------------------------------------------------
+/** The rows it shows: chosen for the item and when the view opens, then left in place whatever is ticked. */
+const simpleKeys = shallowRef<ReadonlySet<string>>(new Set());
+/** Modifiers unticked with the total that stands for them, ticked again with it. */
+const setAside = new Map<string, string[]>();
+watch([found, () => !!props.simple], () => {
+  setAside.clear();
+  simpleKeys.value = new Set(props.simple ? simpleRows(found.value.rows, picks.value).map((r) => r.key) : []);
+}, { immediate: true });
+const shownGroups = computed<{ id: string; title: string; rows: TradeRow[] }[]>(() => {
+  if (!props.simple) return groups.value;
+  const rows = found.value.rows.filter((r) => simpleKeys.value.has(r.key));
+  return rows.length ? [{ id: "simple", title: "Searched with", rows }] : [];
+});
+/** A tick of the simple view: a total takes with it its modifiers that aren't shown, or it would still be asked for by them. */
+function toggleSimple(r: TradeRow) {
+  const on = !picks.value[r.key]?.checked;
+  const kept = (key: string) => found.value.rows.some((x) => x.key !== r.key && simpleKeys.value.has(x.key) && picks.value[x.key]?.checked && x.parts?.includes(key));
+  const parts = on ? (setAside.get(r.key) ?? []) : (r.parts ?? []).filter((key) => !simpleKeys.value.has(key) && picks.value[key]?.checked && !kept(key));
+  if (on) setAside.delete(r.key);
+  else setAside.set(r.key, parts);
+  const next = { ...picks.value };
+  for (const key of [r.key, ...parts]) next[key] = { ...next[key], checked: on };
+  picks.value = next;
+}
+/** What a shown row is searched from, when it isn't the item's own value. */
+function boundNote(r: TradeRow): string {
+  const p = picks.value[r.key], own = boundsAt(r, 100);
+  if (!p?.checked || r.flag || (p.min === own.min && p.max === own.max)) return "";
+  if (p.min !== undefined && p.max !== undefined) return t("from {min} to {max}", { min: p.min, max: p.max });
+  return p.min !== undefined ? t("from {min}", { min: p.min }) : p.max !== undefined ? t("up to {max}", { max: p.max }) : t("any value");
+}
+/** Every filter that counts in the price without being shown in the simple view, in a few words each. */
+const unseen = computed<string[]>(() => {
+  if (!props.simple) return [];
+  const { item } = props, { unique, category, resolved } = found.value, list: string[] = [];
+  const lines = found.value.rows.filter((r) => picks.value[r.key]?.checked && !simpleKeys.value.has(r.key) && !implied.value.has(r.key)).length;
+  if (lines) list.push(lines === 1 ? t("1 more line") : t("{n} more lines", { n: lines }));
+  if (!unique && category && resolved && sameBase.value && !item.unidentified) list.push(t("Only {base}", { base: item.baseLabel ?? found.value.base }));
+  if ((!unique || item.unidentified) && !asUnique.value && !item.gem && rarity.value !== "any" && !(item.unidentified && rarity.value === (unique ? "unique" : itemRarity(item))))
+    list.push(`${t("Rarity")}: ${t({ normal: "Normal", magic: "Magic", rare: "Rare", unique: "Unique" }[rarity.value])}`);
+  for (const s of item.gem ? GEM_STATES : ITEM_STATES) if (states.value[s.id] !== "any") list.push(`${t(s.label)}: ${t(states.value[s.id] === "true" ? "Yes" : "No")}`);
+  if (!item.gem && minimumItemLevel.value !== undefined) list.push(`${t("Item level minimum")} ${minimumItemLevel.value}`);
+  if (item.unidentifiedTier && !asUnique.value && minimumTier.value !== undefined) list.push(`${t("Unidentified tier minimum")} ${minimumTier.value}`);
+  if (!item.gem && maxRequiredLevel.value) list.push(`${t("Requires level")} ${levelLimit.value} ${t("or less")}`);
+  if (priceCurrency.value) list.push(`${t("Payment currency")}: ${priceCurrency.value === "exalted_divine" ? t("Exalted or Divine") : currencyName(priceCurrency.value)}`);
+  if (excludedCurrencies.value.length) list.push(`${t("Hide currencies")}: ${excludedCurrencies.value.map(currencyName).join(", ")}`);
+  return list;
+});
+/** Its name, its tier or its base says what it is, however many are for sale (suggested-price.ts). */
+const known = computed(() => found.value.unique || found.value.waystone || !!props.item.gem || !!props.item.unidentified || (props.item.rarity === "Normal" && baseSearched.value));
 
 /** Ticked totals the search leaves to their modifier. */
 const implied = computed(() => impliedTotals(found.value.rows, picks.value));
@@ -483,16 +547,18 @@ watch([found, () => props.league], () => {
       <h2 :class="{ hint: baseTooltip }" :title="baseTooltip || undefined">{{ item.name ?? item.baseLabel ?? item.baseType }}</h2>
       <p class="meta">{{ t("Price check") }} · <template v-if="league">{{ league }} · </template>{{ saleLabel }}</p>
     </header>
+    <PriceViewSwitch :simple="!!simple" @view="(v) => emit('view', v)" />
     <!-- Whatever the trade site answers: from the prices already loaded. -->
-    <NinjaPrice v-if="quoted || noPrice" :name="quoted ?? ''" :units="priceUnits" :league="league" @layout="emit('layout')" />
+    <NinjaPrice v-if="quoted || (noPrice && !simple)" :name="quoted ?? ''" :simple="simple" :units="priceUnits" :league="league" @layout="emit('layout')" />
     <div v-if="item.unidentified" class="pane hidden-mods">
       <b>{{ item.unidentifiedTier ? t("Unidentified (Tier {tier})", { tier: item.unidentifiedTier }) : t("Unidentified") }}</b>
       <template v-if="!asUnique"><p v-for="note in unidentifiedNotes(item, baseSearched)" :key="note">{{ t(note) }}</p></template>
     </div>
-    <section v-if="uniques.length" class="pane uniques">
-      <h3>{{ t("Uniques it can be") }} ({{ uniques.length }})</h3>
-      <p>{{ t("The uniques the trade site lists on this base ({date}). LazyPoe2 can't tell which one it is, nor how likely each one is, and the list may be incomplete.", { date: UNIQUES_READ_ON }) }}</p>
-      <ul>
+    <p v-if="simple && uniques.length && !asUnique" class="unseen">{{ t("{n} uniques share this base: Full lists them.", { n: uniques.length }) }}</p>
+    <section v-if="uniques.length && (!simple || asUnique)" class="pane uniques">
+      <h3 v-if="!simple">{{ t("Uniques it can be") }} ({{ uniques.length }})</h3>
+      <p v-if="!simple">{{ t("The uniques the trade site lists on this base ({date}). LazyPoe2 can't tell which one it is, nor how likely each one is, and the list may be incomplete.", { date: UNIQUES_READ_ON }) }}</p>
+      <ul v-if="!simple">
         <li v-for="u in uniques" :key="u.name + u.disc" :class="{ shown: u === asUnique }">
           <span class="unique-name">{{ uniqueName(u) }}<small v-if="u.disc" :title="t('An old version, marked legacy by the trade site')"> ({{ t("legacy") }})</small></span>
           <button type="button" class="small" :class="{ active: u === asUnique }" :aria-pressed="u === asUnique" :disabled="loading" :title="t('Searches the trade site for identified copies of {name}. It counts towards the site\'s limit.', { name: uniqueName(u) })" @click="showUnique(u)">
@@ -505,6 +571,28 @@ watch([found, () => props.league], () => {
         <button type="button" class="small" :disabled="loading" @click="showUnique()">{{ t("Back to the unidentified item") }}</button>
       </div>
     </section>
+    <!-- The simple view: its answer first. -->
+    <template v-if="simple">
+      <LoginNote v-if="!isHeavy(priceError)" :busy="loading" @again="searchPrices(true)" />
+      <TradeError v-if="priceError && !loading" :key="priceError" :error="priceError" @site="search" />
+      <p v-if="priceError === 'heavy:visitor' && !loading" class="unseen">{{ t("Or keep one or two lines ticked below, then press Search prices.") }}</p>
+      <PriceVerdict
+        v-if="!quoted && (loading || (results && (!priceError || results.listings.length)))"
+        :listings="results?.listings" :total="results?.total ?? 0" :league="league" :known="known" :searching="loading" :sorted="!!results?.sort" :stale="stale"
+      >
+        <template v-if="results && !results.total">
+          <p v-if="item.unidentified">{{ results.unique ? t("No identified copy of this unique is listed with these filters. Remove a filter, or choose another listing type in Options → Price check.") : t(NO_UNIDENTIFIED) }}</p>
+          <template v-else-if="!loosenable.length">
+            <p>{{ searchedType === "any" ? t("No listing matches this item, and changing the filters would find no more.") : t("No {type} listing matches this item, and changing the filters would find no more.", { type: t(SALE_TYPES.find((s) => s.id === searchedType)?.label ?? "") }) }}</p>
+            <p v-if="searchedType !== 'any'">{{ t("Another listing type may find sellers: Options → Price check.") }}</p>
+          </template>
+          <p v-else>{{ t("No listing passes all of these filters together. Untick one, then press Search prices.") }}</p>
+        </template>
+        <p v-else-if="results && !results.sort">{{ t("None of the listings read has a price that can be shown here.") }}</p>
+      </PriceVerdict>
+      <ListingSortNote v-if="results?.sort" :sort="results.sort" :busy="loading" @price="sortListings(null)" />
+    </template>
+    <template v-if="!simple">
     <GearScore v-if="ownScore" class="pane own-score" :score="ownScore" />
 
     <div class="tools">
@@ -600,21 +688,24 @@ watch([found, () => props.league], () => {
     </label>
 
     </div>
+    </template>
 
-    <div v-for="g in groups" :key="g.id" class="group" :data-role="roleOf(g.id)">
+    <div v-for="g in shownGroups" :key="g.id" class="group" :data-role="roleOf(g.id)">
       <h3 class="tab-label">{{ t(g.title) }}</h3>
       <div
         v-for="r in g.rows"
         :key="r.key"
         class="row glass-row"
+        :data-role="roleOf(r.group)"
         :class="{ on: picks[r.key]?.checked, lit: picks[r.key]?.checked, covered: r.partOf?.length && !picks[r.key]?.checked }"
         :title="rowTitle(r)"
       >
         <label class="line">
-          <input type="checkbox" :checked="picks[r.key]?.checked" @change="toggle(r)" />
+          <input type="checkbox" :checked="picks[r.key]?.checked" @change="simple ? toggleSimple(r) : toggle(r)" />
           <span class="text">
             <template v-if="isComputed(r)">{{ shownLabel(r) }}: <strong>{{ shownValue(r) }}</strong></template>
-            <template v-else>{{ r.label }}</template>
+            <template v-else>{{ simple ? withoutRanges(r.label) : r.label }}</template>
+            <span v-if="simple && boundNote(r)" class="note q20">{{ boundNote(r) }}</span>
             <span
               v-if="r.note === 'Q20'"
               class="note q20"
@@ -624,7 +715,7 @@ watch([found, () => props.league], () => {
             <span v-if="r.note === 'Q20' && r.now !== undefined" class="now">{{ t("now {value}", { value: Math.round(r.now * 10) / 10 }) }}</span>
           </span>
           <span v-for="tier in tiersOf(r)" :key="tier" class="tier" :class="tierClass(tier)">T{{ tier }}</span>
-          <template v-if="!r.flag">
+          <template v-if="!simple && !r.flag">
             <input
               class="min"
               type="number"
@@ -646,6 +737,7 @@ watch([found, () => props.league], () => {
             />
           </template>
         </label>
+        <template v-if="!simple">
         <ValueSlider
           v-if="picks[r.key]?.checked && adjustable(r)"
           :of="adjustable(r)!"
@@ -657,13 +749,25 @@ watch([found, () => props.league], () => {
         <p v-if="implied.has(r.key)" class="counted">{{ t("Already asked by its modifier, ticked below: sent only once.") }}</p>
         <p v-if="r.target.id === 'total_augment_sockets'" class="counted">{{ t("Includes sockets with Socket-Bound Augments") }}</p>
         <p v-if="r.partOf?.length && !picks[r.key]?.checked" class="counted">{{ countedIn(r) }}</p>
+        </template>
       </div>
     </div>
+    <p v-if="unseen.length" class="unseen">{{ t("Also searched with: {list}. Full shows them.", { list: unseen.join(" · ") }) }}</p>
 
     <p v-if="found.unknown.length" class="note-warn unknown">{{ t("Not on the trade site:") }} {{ found.unknown.join(" · ") }}</p>
 
+    <!-- The simple view's cheapest listings, or their places while they come. -->
+    <section v-if="simple && !results?.sort && (loading || results?.listings.length)" class="cheapest" data-role="plain">
+      <h3 class="tab-label">{{ t("Cheapest listings") }}</h3>
+      <div v-if="loading" class="ghosts" aria-hidden="true"><div v-for="n in 4" :key="n" class="glass-row"><i :style="{ width: `${[62, 48, 70, 55][n - 1]}%` }"></i></div></div>
+      <TradeListings
+        v-else brief :key="results!.query" :listings="results!.listings" :league="league" :query="currentQuery" :rules="rules" :item-class="item.itemClass" :item="item" :score-levels="scoreLevels"
+        @layout="emit('layout')" @error="(text) => (priceError = text)"
+      />
+    </section>
+
     <!-- Always in sight: the currency asked for; the less used exclusions behind their button. -->
-    <section class="pane payment">
+    <section v-if="!simple" class="pane payment">
       <div class="payment-row">
       <label class="check">
         {{ t("Payment currency") }}
@@ -690,12 +794,12 @@ watch([found, () => props.league], () => {
         {{ loading ? t("Searching…") : t("Search prices") }}<template v-if="!item.gem"> ({{ checkedCount }})</template>
       </button>
       <button :title="t('Search on the trade site (opens your browser)')" @click="search">{{ t("Trade site") }} <AppIcon name="external-link" /></button>
-      <button @click="emit('back')">{{ t("Back to the mods") }}</button>
+      <button v-if="!simple" @click="emit('back')">{{ t("Back to the mods") }}</button>
     </footer>
 
     <!-- Beside the filters when the game has the room for it (OverlayView), else under them. -->
     <Teleport :to="pricesTo" :disabled="!pricesTo">
-    <section v-if="priced || pricesTo" v-show="!waiting" class="prices">
+    <section v-if="!simple && (priced || pricesTo)" v-show="!waiting" class="prices">
       <p v-if="!priced && loading" class="total" role="status">{{ t("Searching…") }}</p>
       <LoginNote v-if="!isHeavy(priceError)" :busy="loading" @again="searchPrices(true)" />
       <TradeError v-if="priceError" :key="priceError" :error="priceError" @site="search" />
@@ -789,6 +893,12 @@ p { margin: 0; }
 .check { min-width: 0; font-size: calc(var(--u) * 0.9); line-height: 1.2; }
 .filters select { flex: 0 1 auto; min-width: 0; margin-left: auto; padding-block: 0.1em; font-size: calc(var(--u) * 0.87); }
 .check .level { width: 3em; padding: 0.1em 0.3em; text-align: center; }
+/* What the simple view leaves out, in one line. */
+.unseen { padding: 0.15em 0.75em; color: var(--text2); font-size: calc(var(--u) * 0.87); line-height: 1.25; }
+.cheapest { display: flex; flex-direction: column; }
+.ghosts { display: grid; gap: 0.15em; }
+.ghosts .glass-row { display: flex; align-items: center; height: calc(var(--u) * 1.95); padding-left: 0.6em; }
+.ghosts i { height: 0.6em; border-radius: 0.3em; background: var(--line2); opacity: 0.45; }
 .group { display: flex; flex-direction: column; gap: 0.15em; }
 .group .tab-label + .row { margin-top: -0.15em; }
 .row { padding: 0.12em 0.45em 0.12em 0.55em; }

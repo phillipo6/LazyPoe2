@@ -85,6 +85,10 @@ fn exported_settings(settings: &Settings) -> Result<serde_json::Value, String> {
     object.remove("noteDetails");
     object.remove("travelAccepted");
     object.remove("tradeLogin");
+    // About this computer's first start.
+    for key in ["setupDone", "setupOpened", "newPlayer"] {
+        object.remove(key);
+    }
     Ok(value)
 }
 
@@ -141,6 +145,10 @@ pub fn merged(current: &Settings, backup: &Backup) -> Result<Settings, String> {
     next.last_update_check = current.last_update_check;
     next.last_seen_version = current.last_seen_version.clone();
     next.tooltip_notices = current.tooltip_notices.clone();
+    next.setup_done = current.setup_done;
+    next.setup_opened = current.setup_opened;
+    // Settings brought from elsewhere: not a new player's, whatever this computer's were.
+    next.new_player = false;
     // Left out of the file: keep this computer's own.
     if next.trade.account.is_empty() {
         next.trade.account = current.trade.account.clone();
@@ -294,6 +302,24 @@ mod tests {
         assert_eq!(next.language, "fr");
         assert_eq!(next.trade.account, "Me#1234");
         assert_eq!((next.last_seen_version.as_str(), next.tooltip_notices.len()), ("0.3.12", 1));
+    }
+
+    #[test]
+    fn imported_settings_keep_their_view_and_dont_bring_the_first_setup_back() {
+        let import = |current: &Settings, settings: serde_json::Value| {
+            merged(current, &Backup { app: "LazyPoe2".into(), kind: "all".into(), settings: Some(settings), ..Default::default() }).unwrap()
+        };
+        // A new player brings the file of another computer, from before the view existed: full, as it was there.
+        let mut new = Settings { new_player: true, setup_done: true, setup_opened: true, ..Default::default() };
+        new.trade.view = "simple".into();
+        let next = import(&new, serde_json::json!({"trade": {"listings": 20}, "newPlayer": true, "setupDone": false}));
+        assert_eq!((next.trade.view.as_str(), next.new_player, next.setup_done, next.setup_opened), ("full", false, true, true));
+        assert_eq!(import(&new, serde_json::json!({"trade": {"view": "simple"}})).trade.view, "simple");
+        // Not seen yet: a file can't say it was.
+        assert!(!import(&Settings::default(), serde_json::json!({"setupDone": true})).setup_done);
+        let file = exported_settings(&new).unwrap();
+        assert!(["setupDone", "setupOpened", "newPlayer"].iter().all(|key| file.get(key).is_none()));
+        assert_eq!(file["trade"]["view"], "simple");
     }
 
     #[test]

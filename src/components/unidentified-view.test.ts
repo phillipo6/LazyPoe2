@@ -149,6 +149,6 @@ it("the shortcuts, the magnifier and the Price tab follow the same rule", () => 
   expect(overlay).toContain("return !!i && canPriceCheck(i) && !market.value;");
   expect(overlay).toContain('payload.trade === "panel" && !!item.value && (tradeable.value || !!market.value)');
   expect(overlay).toContain('payload.trade === "site" && item.value && tradeable.value');
-  expect(overlay).toContain('v-if="item && !notice?.alone && (tradeable || market)"');
+  expect(overlay).toContain('v-if="item && !notice?.alone && !simpleShown && (tradeable || market)"');
   expect(overlay).toContain('<button v-if="tradeable" :class="{ active: !mapView && tradeMode');
 });

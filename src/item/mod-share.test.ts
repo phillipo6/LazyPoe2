@@ -1,5 +1,6 @@
 // How close each modifier is to its best roll, on item texts of the repository. The few changed or
 // made-up ones say so.
+import "../every-language";
 import { afterEach, describe, expect, it } from "vitest";
 import { modData, readItem } from "../mod-data";
 import boots from "./fixtures/rare-boots.txt?raw";

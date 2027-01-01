@@ -2,7 +2,7 @@
 // Shown in the main window after an unexpected error (see src-tauri/src/crash.rs): the user
 // can report it, with the diagnostic info already copied. Nothing is sent by itself.
 import { diagnosticInfo } from "../diagnostic";
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -11,6 +11,9 @@ import { t } from "../i18n";
 
 const error = ref<string | null>(null);
 const note = ref("");
+/** What's new waits until it is closed: never one over the other. */
+const emit = defineEmits<{ shown: [on: boolean] }>();
+watch(error, (text) => emit("shown", !!text));
 
 async function takePending() {
   const pending = await invoke<string | null>("take_pending_crash").catch(() => null);

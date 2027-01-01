@@ -1,4 +1,5 @@
 // src/data/local/ru.json against the app's own data: every text goes to Russian and back.
+import "../every-language";
 import { expect, it } from "vitest";
 import instilling from "../data/instilling.json";
 import ru from "../data/local/ru.json";

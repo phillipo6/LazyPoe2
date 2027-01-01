@@ -14,7 +14,7 @@ const state = vi.hoisted(() => {
   return { supporter: false };
 });
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (command: string) => (command === "get_settings" ? { language: "en", checkUpdates: false, overlay: {} } : command === "supporter_status" ? state.supporter : null),
+  invoke: async (command: string) => (command === "get_settings" ? { language: "en", setupDone: true, checkUpdates: false, overlay: {} } : command === "supporter_status" ? state.supporter : null),
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.0.0" }));

@@ -31,6 +31,16 @@ const sections = computed<Section[]>(() => {
   const mod = keyLabel(k?.modCheck);
   const list: (Section | false)[] = [
     { icon: "palette", title: "Theme", steps: [t("Choose Stained slate (default: coloured glass on dark stone), Stained glass, Slate and gold (sober: dark stone, thin gold lines), Amethyst and gold, or Minimal in Options > Language and window. The theme is saved for all windows; screen note styles and the colours you chose are preserved.")] },
+    {
+      icon: "settings",
+      title: "First setup",
+      steps: [
+        "For a new player, four short steps: language, shortcuts, price check, then how to try it. Next and Back move between them.",
+        "If you already used LazyPoe2, one screen shows your settings as they are: Keep these settings closes it without changing anything, Change opens one of them, Go step by step goes through them all.",
+        "Each choice is saved as you make it. Skip setup, or the window's cross, ends it: it doesn't open by itself again. Open the setup, at the top of the options, brings it back.",
+        "It never opens over the game: if the game runs, it waits until you close it or open LazyPoe2 yourself. When you go back to the game half way, it waits where you were. What's new comes after it.",
+      ].map((step) => t(step)),
+    },
     { icon: "globe", title: "Language", steps: [t("Choose English, French, Spanish, Russian, Korean or Traditional Chinese in Options > Language and window. An item copied from a game in one of these languages is read whatever the interface language. Spanish, Russian, Korean and Traditional Chinese are in beta: translated by AI, in languages the developer doesn't speak. Mistakes are likely and some names can stay in English: please report them on GitHub or Discord, with the buttons under the language.")] },
     { icon: "notebook-pen", title: "Notepad", key: k?.notepad, steps: ["Give each note a title to recognize it in Notepad (untitled notes show as Note 1, Note 2…); tick Show title on screen note to add it as a header on the screen note. Choose plain text, bullets or tasks with a priority per line. Show screen note keeps it visible; while the main menu is focused, drag it to move it, or drag its edges or bottom-right corner to resize it (each note keeps its own size). Otherwise the whole note is locked and clicks pass through. Edit tasks and style in Notepad, or double-click an unlocked screen note to open it there; Hide screen note, the × on an unlocked screen note, or Delete removes it from the screen; only Delete, once confirmed, erases it from Notepad.","Open Notepad from the main window or assign its shortcut in Options → Shortcuts; no key is assigned by default.","Choose title, format and screen style under New text, then choose Save text. Background opacity is always available; new notes start at 0 (transparent background, visible text). Cancel discards unsaved changes. Edit text updates an entry; Delete asks for confirmation, then removes it. Saved entries persist locally on this device.","Copy puts the exact saved text on the clipboard. You can prepare regex rules with poe.re; Notepad never runs regex automatically or sends text to the game."].map(step => t(step)) },
     {
@@ -106,6 +116,11 @@ const sections = computed<Section[]>(() => {
       steps: [
         "Hover an item and press {key}: its modifiers show as rows, the best ones already ticked.",
         "Untick a row, move a slider or type a value, then search: the cheapest offers show in the overlay.",
+        "Simple and Full, under the item's name, change the view at any moment: the search, its prices and your ticks stay, and nothing is sent to the trade site. Your last choice is kept; Options → Price check has it too. A new player starts in Simple; if you used LazyPoe2 before, yours stays Full until you change it.",
+        "Simple shows a suggested price: the middle one of the 10 cheapest listings, each seller counted once, currencies compared at poe.ninja's rates. These are asking prices, not sales: the item may sell for less, or not at all.",
+        "There is no suggested price with fewer than 5 sellers, prices too far apart, or currencies whose rate isn't known. The listings stay under it: compare them with yours.",
+        "Very broad search, beside the price of a rare or magic item, means that more than 200 listings match, not that their prices are far apart. The cheapest ones may have little in common with your item, which may be worth more: tick more lines for a more accurate price.",
+        "In Simple, a line says which filters count in the search without being shown there. Currency shows poe.ninja's price first, and asks for the trade site's sellers only when you press Show the sellers.",
         "The results open at the right of the filters, and each side scrolls on its own. At the edge of the screen, with no other display after it, the window moves left just enough to show them, and goes back once they are closed. When the game is too narrow for both, in a pinned window, or with one column chosen in Options → Overlay, they stay under the filters and the view goes down to them.",
         "Drag Minimum values, under Similar and Exact, to lower or raise every minimum at once, from 50 to 100% of the item's values. Values under 10 and those you set yourself stay. It is for this item only: the next one starts from Options → Price check.",
         "The same search asked again shortly after shows the same result, with its age, and sends nothing: Refresh asks the trade site again. When the site asks to wait, the seconds left are shown.",

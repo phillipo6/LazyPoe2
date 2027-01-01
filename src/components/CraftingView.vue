@@ -12,7 +12,9 @@ import AppIcon from "./AppIcon.vue";
 import AdvancedCrafting from "./AdvancedCrafting.vue";
 import SavedList from "./SavedList.vue";
 import { modData } from "../mod-data";
-import { gameName, t } from "../i18n";
+import { languagesOf, loadLanguages } from "../item/local-data";
+import { t } from "../i18n";
+import { gameName } from "../i18n-game";
 import { prices, valueLabel } from "../prices";
 import type { ParsedItem } from "../item/parser";
 import { craftSessions, currentState, stepsCost } from "../item/craft-simulation";
@@ -52,6 +54,8 @@ function work(): string {
   return steps.length || marks.length ? JSON.stringify([start, steps, marks]) : "";
 }
 async function open(entry: SavedEntry) {
+  // Its item can be in a language not met yet since the start.
+  await loadLanguages(languagesOf(JSON.stringify(entry.data)));
   const read = openCraft(entry.data, entry.version, modData);
   if (!read) return null;
   // Kept by its own item: the copied item's steps stay where they are.

@@ -40,6 +40,8 @@ const props = defineProps<{
   busy?: boolean;
   /** These listings come from a click on a line: the first one opens, its lines in sight to click again. */
   openFirst?: boolean;
+  /** The price check's simple view: the four cheapest, with their score, price, age and link only. */
+  brief?: boolean;
 }>();
 const emit = defineEmits<{ layout: []; error: [text: string];
   /** A line of an opened item was clicked: the listings in its next order (see listing-sort.ts). */
@@ -61,9 +63,11 @@ function clickSort(key: string) {
 /** The value the site sorts by, when it isn't the one written on the line (20% quality, DPS). */
 const sortedValue = (l: Listing, key: string | undefined) => (key && sortedBy(key) ? l.item?.sortValues?.[key] : undefined);
 
+/** The rows of this table. */
+const shown = computed(() => (props.brief ? props.listings.slice(0, 4) : props.listings));
 /** Each listing's gear score and its lines' points, counted by modifier as on a copied item: the site
  *  writes a hybrid modifier on two lines, and two modifiers of one stat on a single one. */
-const scores = computed(() => new Map(props.listings.map((l) => [l.id, withImplicits(l, affixScore(l))])));
+const scores = computed(() => new Map(shown.value.map((l) => [l.id, withImplicits(l, affixScore(l))])));
 type ListingPoints = { total: number | undefined; lines: (number | undefined)[][] };
 /** The score with the points of the listing's implicits, each on its line (the site writes their values, not their ranges). */
 function withImplicits(l: Listing, score: ListingPoints | undefined): ListingPoints | undefined {
@@ -94,7 +98,7 @@ const scoreOf = (l: Listing) => scores.value.get(l.id)?.total;
 /** Each line's points of a listing (for the opened item). */
 const linePoints = (l: Listing) => scores.value.get(l.id)?.lines ?? [];
 /** No column for unidentified items only: their hidden modifiers have no score. */
-const showScores = computed(() => !!props.rules && hasScores(props.rules) && props.listings.some((l) => !l.item?.unidentified));
+const showScores = computed(() => !!props.rules && hasScores(props.rules) && shown.value.some((l) => !l.item?.unidentified));
 /** A listing's verdict (its colour; the worst one dimmed, the best one highlighted). */
 const verdictOf = (l: Listing) => {
   const s = scoreOf(l);
@@ -143,8 +147,8 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
 </script>
 
 <template>
-  <table class="listings">
-    <template v-for="l in listings" :key="l.id">
+  <table class="listings" :class="{ brief }">
+    <template v-for="l in shown" :key="l.id">
     <tr :class="{ open: opened[l.id], ...scoreClass(l) }" :style="scoreStyle(l)">
       <td v-if="showScores" class="score" :title="verdictOf(l) ? `${t(verdictOf(l)!.label)} · ${t('Gear score of this listing, by your item check points')}` : t('Gear score of this listing, by your item check points')">{{ scoreOf(l) ?? "–" }}</td>
       <td class="amount" :title="l.amount === undefined || shownAmount(l.amount) === l.amount ? undefined : String(l.amount)">{{ l.amount === undefined ? "–" : shownAmount(l.amount) }}</td>
@@ -152,13 +156,13 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
         <template v-if="l.amount === undefined">{{ t("No price") }}</template>
           <template v-else><img v-if="currencyIcon(l.currency)" :src="currencyIcon(l.currency)" alt="" />{{ currencyName(l.currency) }}</template>
       </td>
-      <td class="age">{{ age(l.indexed) }}</td>
-      <td class="seller" :title="l.seller">
+      <td class="age">{{ brief ? t("listed {age} ago", { age: age(l.indexed) }) : age(l.indexed) }}</td>
+      <td v-if="!brief" class="seller" :title="l.seller">
         <span v-if="l.instant" class="instant" :title="t('Instant Buyout')">⚡</span>{{ l.seller }}
       </td>
       <td class="go">
         <button
-          v-if="l.item"
+          v-if="l.item && !brief"
           class="see"
           :class="{ on: opened[l.id] }"
           :title="t(opened[l.id] ? 'Hide the item' : 'Show the item')"
@@ -166,7 +170,7 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
         >
           <AppIcon name="eye" style="width:13px;height:13px" />
         </button>
-        <TravelButton v-if="l.instant" :ticket="l.hideoutToken" @layout="emit('layout')" @error="(text) => emit('error', text)" />
+        <TravelButton v-if="l.instant && !brief" :ticket="l.hideoutToken" @layout="emit('layout')" @error="(text) => emit('error', text)" />
         <button
           :title="t('Open on the trade site, to see the item or travel to the seller\'s hideout')"
           @click="openListing(l)"
@@ -228,7 +232,7 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
     </template>
   </table>
   <!-- Its risk and its explanation, wherever the button is. -->
-  <template v-if="travelState.on && listings.some((l) => l.instant)">
+  <template v-if="travelState.on && !brief && listings.some((l) => l.instant)">
     <p class="note-bad risk">⚠ {{ t("The house button travels to the seller's hideout: at your own risk.") }}</p>
     <TravelInfo @layout="emit('layout')" />
   </template>
@@ -273,6 +277,10 @@ tr.item > td { padding: 0; background: none; }
 .against { margin-top: 0.4em; padding-top: 0.35em; border-top: 1px solid var(--line); }
 .against .none { color: var(--good); font-weight: 600; }
 .against .unread { margin-top: 0.4em; color: var(--warn); }
+/* The simple view: no seller nor eye, so the age goes to the right. */
+.brief td { padding-block: 0.2em; }
+.brief .age { width: auto; text-align: right; }
+.brief .go { width: 3em; }
 .risk { margin: 0; font-size: calc(var(--u) * 0.9); }
 /* A line that sorts the listings: its own text and colour, underlined on hover, with the order's arrow. */
 .listed .sort-line { display: inline; padding: 0; border: 0; border-radius: 3px; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: inherit; line-height: inherit; text-align: left; cursor: pointer; }

@@ -1,4 +1,5 @@
 // The uniques an unidentified unique can be, and the search for identified copies of one of them.
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import uniqueBelt from "./fixtures/unique-belt.txt?raw";
 import tradeData from "../data/trade-data.json";

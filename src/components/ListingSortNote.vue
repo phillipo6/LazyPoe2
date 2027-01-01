@@ -2,7 +2,8 @@
 // Said above listings that aren't sorted by price: by what they are, and that the first ones aren't
 // the cheapest; one click goes back to the price order.
 import { computed } from "vue";
-import { t, tradeTexts } from "../i18n";
+import { t } from "../i18n";
+import { tradeTexts } from "../i18n-game";
 import { PROPERTY_SORT_NAMES, type ListingSort } from "../item/listing-sort";
 import { SORTS, statText } from "../item/advanced-trade";
 

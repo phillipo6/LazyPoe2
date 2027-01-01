@@ -1,6 +1,7 @@
 // @vitest-environment view
 // The gear score's potential on screen: the same line and colour in the item check and the price
 // check, and the score alone where items are compared.
+import "../every-language";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import type { Component } from "vue";
 import focus from "../item/fixtures/made-focus.txt?raw";

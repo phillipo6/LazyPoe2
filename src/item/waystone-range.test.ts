@@ -1,3 +1,4 @@
+import "../every-language";
 import { expect, it } from "vitest";
 import source from "../data/waystone-stats.json";
 import deadly from "./fixtures/rare-waystone-t1.txt?raw";

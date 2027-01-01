@@ -7,6 +7,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { applyChanges, getSettings, saveSettings, type Changes, type FrameSpot, type ListingLook, type ScoreLevel, type Settings } from "../settings";
 import { modData, readItem } from "../mod-data";
+import { NOT_LOADED, readiness } from "../item/local-data";
 import { activeProfile } from "../item/map-check";
 import { editMapCheck, saveProfileRules } from "../profiles";
 import { DEFAULT_SKIP, NO_RULES, UNIQUE_TYPE, itemVerdict, scoreSkipped, scoreTypes, implicitStat, listingLook, markLabels, verdictColor, ruleClasses, ruleFamilies, statLabel, withRule, withoutPoints, type ItemRules, type RuleMode, type RuleRanges } from "../item/item-rules";
@@ -17,7 +18,8 @@ import ValueMarks from "./ValueMarks.vue";
 import { readable } from "../readable-color";
 import { WEAPON_SLOTS, inactiveSlot, slotTitle } from "../item/gear-slots";
 import { remembered } from "../options-place";
-import { className, modText, t } from "../i18n";
+import { t } from "../i18n";
+import { className, modText } from "../i18n-game";
 
 const settings = ref<Settings | null>(null);
 const search = remembered("items.search", "");
@@ -154,11 +156,13 @@ function setLevel(i: number, change: Partial<ScoreLevel>) {
 const myGear = computed(() =>
   Object.entries(settings.value?.myGear ?? {})
     .map(([slot, text]) => {
-      const item = readItem(text);
+      const state = readiness(text);
+      const item = state === "ready" ? readItem(text) : null;
+      const unread = state === "loading" ? "…" : t(state === "failed" ? NOT_LOADED : "Unknown item");
       // Its gear score and that score's verdict: what is worn counts as it is, without its potential.
       const scored = item && settings.value?.itemCheck?.showScore && !scoreSkipped(item, settings.value.itemCheck.scoreSkip) ? itemVerdict(item, modData, rules.value, levels.value) : undefined;
       const inactive = inactiveSlot(slot, settings.value?.itemCheck?.weaponSets, settings.value?.itemCheck?.activeSet);
-      return { slot, name: item?.name || item?.baseType || t("Unknown item"), base: item?.name ? item.baseType : "", rarity: item?.rarity ?? "", scored, inactive };
+      return { slot, name: item?.name || item?.baseType || unread, base: item?.name ? item.baseType : "", rarity: item?.rarity ?? "", scored, inactive };
     })
     .sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot) || a.slot.localeCompare(b.slot)),
 );

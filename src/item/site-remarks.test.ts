@@ -1,6 +1,7 @@
 // The remarks the trade site adds to a stat's text to tell two apart ("(Jewel)", "(Charm)", "(Flask)"),
 // which no copied item has. The ids expected for the jewel, the charm, the flask, the
 // Desecrated amulet, the belt and the tablet are those the site itself gave on listings (29 December 2026).
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import trade from "../data/trade-data.json";
 // @ts-expect-error a script, without types

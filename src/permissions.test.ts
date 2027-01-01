@@ -9,6 +9,8 @@ import mainCap from "../src-tauri/capabilities/main.json";
 import overlayCap from "../src-tauri/capabilities/overlay.json";
 import notesCap from "../src-tauri/capabilities/notes.json";
 import labelsCap from "../src-tauri/capabilities/labels.json";
+import ritualCap from "../src-tauri/capabilities-beta/ritual.json";
+import ritualOverlayCap from "../src-tauri/capabilities-beta/ritual-overlay.json";
 import appVue from "./App.vue?raw";
 
 const FILES = import.meta.glob<string>(["./**/*.vue", "./**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });
@@ -44,7 +46,9 @@ function partsOf(file: string): Part[] {
 }
 
 function importsOf(file: string): { name: string; local: string; from: string }[] {
-  return [...FILES[file].matchAll(/^import (?!type )([^;]*?) from "([^"]+)"/gm)].flatMap(([, what, from]) => {
+  const later = FILES[file].matchAll(/const (\{[^}]*\}) = await import\("([^"]+)"\)/g);
+  // The Ritual's prices have their own test below: a released version doesn't load them.
+  return [...FILES[file].matchAll(/^import (?!type )([^;]*?) from "([^"]+)"/gm), ...later].filter(([, , from]) => !from.startsWith("../ritual/")).flatMap(([, what, from]) => {
     const list = /\{([\s\S]*)\}/.exec(what)?.[1].split(",").map((n) => n.trim()).filter((n) => n && !n.startsWith("type ")) ?? [];
     const named = list.map((n) => n.split(" as ")).map(([name, local]) => ({ name, local: local ?? name, from }));
     const main = /^\w+/.exec(what)?.[0];
@@ -107,6 +111,17 @@ describe("window permissions", () => {
     expect(allowed(cap)).toEqual(needed([...every, ...view]));
   });
 
+  // The Ritual's prices (src/ritual), loaded in the development build alone: its permissions are only in that one too.
+  it.each([
+    ["main", "./ritual/RitualSettings.vue", ritualCap, mainCap],
+    ["overlay", "./ritual/show.ts#", ritualOverlayCap, overlayCap],
+  ])("beta only, %s: exactly what the Ritual's prices call", (window, file, cap, usual) => {
+    const own = file.endsWith("#") ? ["prepareRitual", "showRitual"].map((name) => file + name) : [file];
+    expect(cap.windows).toEqual(usual.windows);
+    expect(allowed(cap), window).toEqual(needed(own).filter((p) => !allowed(usual).includes(p)));
+    expect(allowed(cap).every((p) => p.includes("ritual"))).toBe(true);
+  });
+
   // App.vue runs in every window, notes included: it must not call Tauri itself, and only the
   // windows allowed to read the settings may follow them (a note got "event.listen not allowed").
   it("the shared root sends screen notes to the theme sync that needs no permission", () => {
@@ -117,7 +132,11 @@ describe("window permissions", () => {
   });
 
   it("every command is declared, so that it can be refused", () => {
-    expect(names(/COMMANDS: &\[&str\] = &\[([^\]]*)\]/.exec(buildRs)![1])).toEqual(names(/generate_handler!\[([^\]]*)\]/.exec(libRs)![1]));
+    // Those of the development build alone, apart.
+    const handled = /generate_handler!\[((?:#\[[^\]]*\]|[^\]])*)\]/.exec(libRs)![1]!;
+    const beta = /#\[cfg\(debug_assertions\)\]\s*([\w:]+),/g;
+    expect(names(/ COMMANDS: &\[&str\] = &\[([^\]]*)\]/.exec(buildRs)![1]!)).toEqual(names(handled.replace(beta, "")));
+    expect(names(/BETA_COMMANDS: &\[&str\] = &\[([^\]]*)\]/.exec(buildRs)![1]!)).toEqual(names([...handled.matchAll(beta)].map((m) => m[1]).join()));
   });
 
   it("only the main window has the sensitive ones", () => {

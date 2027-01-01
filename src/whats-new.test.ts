@@ -21,7 +21,7 @@ describe("unseenNotes", () => {
     expect(versions(recentNotes("0.4.0", 2, notes))).toEqual(["0.4.0", "0.3.7"]);
   });
   it("has notes for every release, newest first", () => {
-    expect(RELEASE_NOTES[0].version).toBe("0.3.63");
+    expect(RELEASE_NOTES[0].version).toBe("0.3.64");
   });
   it("0.3.39 has one title, in English in every language, here and on the release page", () => {
     const title = "NOW I HAVE A NEW SKIN HO-HO-HO";

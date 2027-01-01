@@ -91,7 +91,8 @@ describe("the code keeps the limits", () => {
     expect(filesWith(rust, /POESESSID|\bCOOKIE\b|["']cookie["']/i)).toEqual(["trade.rs", "trade_session.rs"]);
     expect(rust["trade.rs"]!.match(/POESESSID=/g)).toHaveLength(1);
     expect(rust["trade.rs"]).toMatch(/fn with_login[\s\S]*?scheme\(\) == "https" && r\.url\(\)\.host_str\(\) == Some\("www\.pathofexile\.com"\)/);
-    expect(new Set(found(rust, /https?:\/\/[^"\s/]*pathofexile\.com/g))).toEqual(new Set(["trade.rs: https://www.pathofexile.com"]));
+    // The Ritual's pictures (beta only) ask the public list of items there, without the login (line above).
+    expect(new Set(found(rust, /https?:\/\/[^"\s/]*pathofexile\.com/g))).toEqual(new Set(["ritual/pictures.rs: https://www.pathofexile.com", "trade.rs: https://www.pathofexile.com"]));
     expect(found(rust, /Mozilla|AppleWebKit|Chrome\//g)).toEqual([]);
     expect(found(ui, /pathofexile\.com\/api[^"'`\s]*/g)).toEqual([]);
     // Searches, listings and offers: one way to send them, with the login only if it may be.

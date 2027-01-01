@@ -23,6 +23,7 @@ const features = computed<Feature[]>(() => {
   const keys = s?.shortcuts;
   const list: (Feature | false)[] = [
     { icon: "palette", name: "Theme", noKey: true, text: "Choose Stained slate (default: coloured glass on dark stone), Stained glass, Slate and gold (sober: dark stone, thin gold lines), Amethyst and gold, or Minimal in Options > Language and window. The theme is saved for all windows; screen note styles and the colours you chose are preserved." },
+    { icon: "settings", name: "First setup", noKey: true, text: "Once, when LazyPoe2 first opens: your language, the main shortcuts, and which price check opens by default, Simple or Full. Each choice is saved at once and you can skip at any time. Open it again at the top of the options." },
     { icon: "globe", name: "Language", noKey: true, text: "Choose English, French, Spanish, Russian, Korean or Traditional Chinese in Options > Language and window. An item copied from a game in one of these languages is read whatever the interface language. Spanish, Russian, Korean and Traditional Chinese are in beta: translated by AI, in languages the developer doesn't speak. Mistakes are likely and some names can stay in English: please report them on GitHub or Discord, with the buttons under the language." },
     { icon: "notebook-pen", name: "Notepad", key: keys?.notepad, text: "Choose title, format and screen style before saving. New notes start with transparent backgrounds. Save plain text, bullets or tasks locally, each with a title; deleting a note asks for confirmation. Pin styled screen notes, with or without their title; drag or resize them while the main menu is focused; otherwise they lock and let clicks pass through." },
     { icon: "coins", name: "Wealth", noKey: true, text: "Refresh reads the fixed stash tab open in the game and recognises it by itself: Currency, Expedition, Breach, Abyss, Fragments, Essences, Delirium, Ritual, runes and other socketable items. Each click reads one tab, or one of its pages: the others keep their last reading, and the total adds them all. Send /played returns to Wealth with its result while the game remains in front. Refresh stays a separate click." },
@@ -49,6 +50,12 @@ const features = computed<Feature[]>(() => {
       name: "Price check",
       key: keys?.tradeSearch,
       text: "The item's price on the trade site, with its search editable in the overlay. One slider lowers every minimum at once, down to 50% of the item's values. On a normal or magic item, the item level is ticked at first, and what makes the base exceptional: quality above 20% or an extra socket. A waystone is searched by its tier and what it shows (item rarity, pack size…). A unique is searched among copies in the same Corrupted state as yours at first. An unidentified unique also shows the uniques it can be, each with a button for its price. Click a line of a listing opened with the eye to sort the listings by it, highest or lowest first.",
+    },
+    {
+      icon: "coins",
+      name: "Price check: simple view",
+      key: keys?.tradeSearch,
+      text: "A shorter price check: one suggested price, the prices it comes from, a few lines to tick and the four cheapest listings with their gear score. The suggested price is the middle one of what the cheapest sellers ask, not what items sold for. When the listings can't give a fair one, it says why instead. Choose Simple or Full under the item's name: your choice is kept.",
     },
     {
       icon: "hammer",

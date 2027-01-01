@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ritual-overlay",
+  "description": "Beta only: the Ritual's prices, drawn over the game.",
+  "windows": ["overlay", "overlay-*"],
+  "permissions": ["allow-ritual-status", "allow-ritual-quotes", "allow-show-ritual"]
+}

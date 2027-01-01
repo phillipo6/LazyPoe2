@@ -1,4 +1,5 @@
 // The item check on implicits: marks by value instead of tiers, and points only when typed.
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import amuletFile from "./fixtures/made-spirit-amulet.txt?raw";
 import gloves from "./fixtures/rare-gloves.txt?raw";

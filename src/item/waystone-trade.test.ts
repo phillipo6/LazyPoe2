@@ -1,4 +1,5 @@
 // Price check of a waystone by what it shows (its tier, item rarity, pack size…), the trade site's "map_filters".
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import modDataJson from "../data/mod-data.json";
 import old from "./fixtures/rare-waystone.txt?raw";

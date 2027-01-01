@@ -47,7 +47,8 @@ import { nextSort, recentAnswers, sortOf } from "../item/listing-sort";
 import ExchangeOffers from "./ExchangeOffers.vue";
 import SavedList from "./SavedList.vue";
 import { modData } from "../mod-data";
-import { t, tradeTexts } from "../i18n";
+import { t } from "../i18n";
+import { tradeTexts } from "../i18n-game";
 import { debugLog } from "../debug";
 import { LEAGUE_UNKNOWN } from "../league";
 import { loadLeagues, prices } from "../prices";
@@ -66,7 +67,7 @@ import { workOf } from "../item/item-work";
 import { aboutTrade, openTrade, packTrade, tradeLabel, type SavedEntry, type TradeForm } from "../item/saved-work";
 import {
   activeFilters, buildExchangeQuery, buildQuery, checkSort, emptyExchange, emptySearch, exchangeName, exchangeSiteUrl, filterMatches, findNames,
-  findStats, GROUP_TYPES, isWeighted, needsLogin, newGroup, SECTIONS, setFilter, siteUrl, sortByListing, sortChoices, startFromItem, statGroupName, STATUSES, statText,
+  findStats, GROUP_TYPES, isWeighted, loggedQuery, needsLogin, newGroup, SECTIONS, setFilter, siteUrl, sortByListing, sortChoices, startFromItem, statGroupName, STATUSES, statText,
   type FilterValue, type ItemStart, type NameChoice, type StatGroup, type StatGroupType, type StatRow, type TradeFilterDef, type TradeFilterGroup,
 } from "../item/advanced-trade";
 
@@ -321,7 +322,7 @@ async function searchItems(fresh = false, clicked = false) {
   const own = session.value;
   const sent = query();
   const where = league.value;
-  debugLog(`advanced trading search in ${where}: ${JSON.stringify(sent)}`);
+  debugLog(`advanced trading search in ${where}: ${loggedQuery(sent)}`);
   await run(
     () => invoke<SearchAnswer>("trade_search", { league: where, query: sent, fresh }),
     async (r) => {

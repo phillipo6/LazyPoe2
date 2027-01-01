@@ -7,6 +7,7 @@ import { click, createViewApp, ViewNode } from "./components/view-nodes";
 
 const app = vi.hoisted(() => {
   vi.stubGlobal("requestAnimationFrame", (f: () => void) => setTimeout(f));
+  for (const name of ["Document", "ShadowRoot"]) vi.stubGlobal(name, class {});
   vi.stubGlobal("cancelAnimationFrame", clearTimeout);
   const nothing = () => {};
   vi.stubGlobal("window", { addEventListener: nothing, removeEventListener: nothing, clearTimeout, setTimeout, setInterval, clearInterval, innerWidth: 520, innerHeight: 600, devicePixelRatio: 1, screen: { availWidth: 1920 }, matchMedia: () => ({ matches: false, addEventListener: nothing, removeEventListener: nothing }) });
@@ -25,7 +26,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   emit: async () => {},
 }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.0.0" }));
-vi.mock("@tauri-apps/api/window", () => ({ PhysicalPosition: class {}, getCurrentWindow: () => ({ label: "overlay", outerPosition: async () => ({ x: 0, y: 0 }), setPosition: async () => {}, onResized: async () => () => {} }) }));
+vi.mock("@tauri-apps/api/window", () => ({ PhysicalPosition: class {}, PhysicalSize: class { constructor(public width: number, public height: number) {} }, getCurrentWindow: () => ({ label: "overlay", setSize: async (size: object) => { app.invoke("test_size", size); }, outerPosition: async () => ({ x: 0, y: 0 }), setPosition: async () => {}, onResized: async () => () => {} }) }));
 vi.mock("@tauri-apps/api/webviewWindow", () => ({ getCurrentWebviewWindow: () => ({ label: "overlay" }) }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 vi.mock("./hidden-beneath", () => ({ useHiddenBeneath: () => {} }));
@@ -39,6 +40,7 @@ const byClass = (root: ViewNode, cls: string) => all(root).find((n) => String(n.
 let width = 1900;
 let twoColumns = true;
 let answer: Promise<unknown> | null = null;
+let view: string | undefined;
 let close = () => {};
 async function check(trade: "panel" | null = "panel") {
   const root = new ViewNode("root");
@@ -49,6 +51,9 @@ async function check(trade: "panel" | null = "panel") {
   close = () => mounted.unmount();
   await flush();
   await emit("item-copy", { status: "copied", text: rareGloves, trade, window: "overlay" });
+  // The first view loads its parts: longer on a busy computer.
+  await vi.waitFor(() => expect(sent("show_overlay").length).toBeGreaterThan(0), 10_000);
+  await flush();
   return root;
 }
 const lastFit = () => sent("show_overlay").slice(-1)[0]!;
@@ -59,11 +64,12 @@ beforeAll(() => {
 beforeEach(() => {
   close(); close = () => {};
   app.listeners.clear();
-  [width, twoColumns, answer] = [1900, true, null];
+  [width, twoColumns, answer, view] = [1900, true, null, undefined];
   app.invoke.mockReset();
   app.invoke.mockImplementation(async (command: string, args: any) => {
     if (command === "price_leagues") return new Promise(() => {});
-    if (command === "get_settings") return { language: "en", overlay: { scale: 1, opacity: 1, pinnedStays: true, twoColumns }, prices: { enabled: false, league: "Standard", units: [] }, trade: {} };
+    if (command === "get_settings") return { language: "en", overlay: { scale: 1, opacity: 1, pinnedStays: true, twoColumns }, prices: { enabled: false, league: "Standard", units: [] }, trade: { view } };
+    if (command === "save_settings") { view = args.changes?.trade?.view ?? view; return { language: "en", overlay: { scale: 1, opacity: 1, pinnedStays: true, twoColumns }, prices: { enabled: false, league: "Standard", units: [] }, trade: { view } }; }
     if (command === "overlay_room") return { width, height: 1000 };
     if (command === "trade_search") { await answer; return { id: "s", total: 1, result: ["a"] }; }
     if (command === "trade_fetch") return args.ids.map((id: string) => ({ id, listing: { price: { amount: 5, currency: "divine" }, account: { name: "Seller#1" }, indexed: "2026-12-22T00:00:00Z" }, item: { typeLine: "Gloves" } }));
@@ -145,4 +151,46 @@ it("never widens a pinned window", async () => {
   expect(inside(root)).toBe(false);
   expect(sent("prices_in_sight").concat(sent("show_overlay"))).toEqual([]);
   expect(sent("fit_overlay_height").length).toBeGreaterThan(0);
+});
+
+const button = (root: ViewNode, text: string) => all(root).find((n) => n.tag === "button" && n.text.trim() === text)!;
+it("the simple view is one column, at once and without a search when the view changes", async () => {
+  view = "simple";
+  const root = await check();
+  expect(root.text).toContain("Suggested price");
+  expect(lastFit()).toMatchObject({ contentWidth: 520 });
+  expect(byClass(root, "craft-toggle")).toBeUndefined();
+  expect(sent("trade_search")).toHaveLength(1);
+  await click(button(root, "Full"));
+  await flush();
+  expect(view).toBe("full");
+  expect(inside(root)).toBe(true);
+  expect(lastFit()).toMatchObject({ contentWidth: 1040, how: { hold: true } });
+  app.invoke.mockClear();
+  await click(button(root, "Simple"));
+  await flush();
+  expect(view).toBe("simple");
+  expect(root.text).toContain("Suggested price");
+  // From the same edge.
+  expect(sent("show_overlay")[0]).toMatchObject({ contentWidth: 520, how: { hold: true } });
+  expect(lastFit()).toMatchObject({ contentWidth: 520, how: { inPlace: true } });
+  expect(sent("trade_search")).toEqual([]);
+});
+
+it("a pinned window keeps its view when another one changes, and takes the width of its own", async () => {
+  const root = await check();
+  await click(byClass(root, "pin")!);
+  await flush();
+  const settings = (await app.invoke("get_settings")) as { trade: object };
+  await emit("settings-changed", { ...settings, trade: { view: "simple" } });
+  expect(root.text).not.toContain("Suggested price");
+  app.invoke.mockClear();
+  await click(button(root, "Simple"));
+  await flush();
+  expect(root.text).toContain("Suggested price");
+  expect(sent("test_size").map((s) => s.width)).toEqual([520]);
+  await click(button(root, "Full"));
+  await flush();
+  expect(sent("test_size").map((s) => s.width)).toEqual([520, 1040]);
+  expect(sent("trade_search")).toEqual([]);
 });

@@ -1,6 +1,7 @@
 // @vitest-environment view
 // Lineage Support Gems are traded at the game's Currency Exchange: the trade site finds no Instant
 // Buyout for them (28 December 2026). Their poe.ninja price shows whatever the trade site answers.
+import "../every-language";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { Component } from "vue";
 import rareGloves from "../item/fixtures/rare-gloves.txt?raw";

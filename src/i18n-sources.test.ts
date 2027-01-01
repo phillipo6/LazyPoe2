@@ -1,3 +1,4 @@
+import "./every-language";
 import { expect, it } from "vitest";
 import { ES } from "./i18n-es";
 import { KO } from "./i18n-ko";
@@ -66,6 +67,13 @@ it("every text of the saved crafts and trades is listed", () => {
   // Marked by say(); in Rust, the errors shown: whole sentences.
   for (const source of Object.values(files)) for (const m of source.matchAll(/(?:(?<![\w.$])say\(\s*"((?:\\.|[^"\\])+)"|"([A-Z][^"]+\.)"\.into\(\))/g)) texts.push(unescape(m[1] ?? m[2]!));
   expect(texts.length).toBeGreaterThan(15);
+  expect(missing(texts)).toEqual([]);
+});
+
+it("every text about a suggested price is listed", () => {
+  const files = import.meta.glob("./item/suggested-price.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const texts = Object.values(files).flatMap((source) => [...source.matchAll(/(?<![\w.$])say\("([^"]+)"\)/g)].map((m) => m[1]!));
+  expect(texts).toHaveLength(12);
   expect(missing(texts)).toEqual([]);
 });
 

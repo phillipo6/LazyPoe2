@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { gameName, t } from "../i18n";
+import { t } from "../i18n";
+import { gameName } from "../i18n-game";
 import { onMounted, onUnmounted, ref } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getSettings, saveSettings, type Settings } from "../settings";

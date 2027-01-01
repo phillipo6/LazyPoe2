@@ -1,3 +1,4 @@
+import "./every-language";
 import { expect, it, afterEach } from "vitest";
 import ts from "typescript";
 import utility from "./item/utility-crafting.ts?raw";

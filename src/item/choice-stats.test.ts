@@ -1,5 +1,6 @@
 // The trade site's stats with a choice ("<stat>|<option>": "Grants Lesser Molten Affinity"), as the game
 // copies them: "(...)" or "()" after the choice, " — Unscalable Value" at the end of the line.
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import trade from "../data/trade-data.json";
 // @ts-expect-error a script, without types

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Finds a modifier among every stat of the trade site, and adds it to a group of the search.
 import { computed, nextTick, ref, watch } from "vue";
-import { t, tradeTexts } from "../i18n";
+import { t } from "../i18n";
+import { tradeTexts } from "../i18n-game";
 import { findStats, TRADE_DATA } from "../item/advanced-trade";
 
 const PAGE = 20;
