@@ -125,6 +125,9 @@ When upstream moves what these two stand on, the build warns and goes on without
 
 A new Windows-only dependency needs a new stand-in, and its name in `STAND_INS` in `sync.mjs`.
 
+One of upstream's tests is left out here, in `update.sh` and `linux-packages.yml`: its last line needs Windows'
+paths. Take it back in if upstream changes it.
+
 What compiles can still behave differently: a call that is there but asked something new (another
 registry value, another window title) answers "not found". Try the new features after an update.
 
