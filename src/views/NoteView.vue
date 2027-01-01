@@ -13,7 +13,7 @@ import type { NoteDetails } from "../note-details";
 import { priorityIcons, screenTitle } from "../note-details";
 const note = ref<{text:string;details:NoteDetails;unlocked:boolean;language?:LanguageSetting}>();
 let stop:(()=>void)|undefined;
-onMounted(()=>{document.documentElement.style.background='transparent';document.documentElement.classList.add('note');stop=noteRefresh(()=>invoke<typeof note.value>("read_note"),value=>{note.value=value;if(value)applyLanguage(value.language);});});
+onMounted(()=>{document.documentElement.style.background='transparent';document.documentElement.classList.add('note');stop=noteRefresh(()=>invoke<typeof note.value>("read_note"),value=>{note.value=value;if(value?.language)applyLanguage(value.language);});});
 onUnmounted(()=>stop?.());
 // The window follows the pointer while dragging (one native move per frame, nothing saved), then
 // the dropped place is saved once. The window is never rebuilt for a move, and a click without

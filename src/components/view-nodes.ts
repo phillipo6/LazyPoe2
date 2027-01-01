@@ -49,6 +49,14 @@ export const { createApp: createViewApp } = createRenderer<ViewNode, ViewNode>({
   },
   remove: detach,
   patchProp: (node, key, _before, value) => { node.props[key] = value; },
+  // Shapes that never change (a flag, a small drawing): one node, nothing to read in it.
+  insertStaticContent: (_content, parent, anchor) => {
+    const node = new ViewNode("#static");
+    node.parent = parent;
+    const at = anchor ? parent.children.indexOf(anchor) : -1;
+    parent.children.splice(at < 0 ? parent.children.length : at, 0, node);
+    return [node, node];
+  },
 });
 export const click = async (node: ViewNode) => { (node.props.onClick as Listener)({ stopPropagation() {} }); await nextTick(); };
 /** A value typed or chosen, then left (its change event). */

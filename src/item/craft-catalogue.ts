@@ -19,7 +19,7 @@ import {
   type CurrencyOutcome,
   type Grade,
 } from "./currency";
-import { INSTIL_PASSIVES, INSTILLING_EMOTIONS, isRavenTouched } from "./instilling";
+import { INSTIL_PASSIVES, INSTILLING_EMOTIONS, isRavenTouched, passiveNames } from "./instilling";
 import { isSimpleCopy, maxAffixes, type ParsedItem } from "./parser";
 import {
   bloodforgedMods,
@@ -425,16 +425,16 @@ export function methodTargets(method: CraftMethod): { classes: string[]; bases?:
 export const anvilRecipes = (material?: string) => runeforging.recipes.filter((r) => !material || r.materials.some((m) => m.name === material));
 
 /** What a method is found by, apart from its translated name: the same for every search. */
-const searchTexts = new WeakMap<CraftMethod, string>();
+const searchTexts = new WeakMap<CraftMethod, { of: number; text: string }>();
 function searchText(m: CraftMethod): string {
-  let text = searchTexts.get(m);
-  if (text === undefined) {
+  let kept = searchTexts.get(m);
+  if (kept?.of !== passiveNames) {
     const family = CRAFT_FAMILIES.find((f) => f.id === m.family)!.name;
     const passives = m.engine.by === "instilling" ? INSTIL_PASSIVES.flatMap((p) => Object.values(p.names)) : [];
-    text = [m.name, family, m.effect, ...methodTargets(m).map((t) => t.text), ...passives].join("\n").toLowerCase();
-    searchTexts.set(m, text);
+    const text = [m.name, family, m.effect, ...methodTargets(m).map((t) => t.text), ...passives].join("\n").toLowerCase();
+    searchTexts.set(m, (kept = { of: passiveNames, text }));
   }
-  return text;
+  return kept.text;
 }
 /** Every word matched, in the name, family, effect and guaranteed modifiers. */
 export function searchMethods(methods: CraftMethod[], query: string, translate: (name: string) => string = (n) => n): CraftMethod[] {

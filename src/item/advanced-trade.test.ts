@@ -1,14 +1,16 @@
+import "../every-language";
 import { afterEach, describe, expect, it } from "vitest";
 import official from "./fixtures/trade-filters-official.json";
 import rareGloves from "./fixtures/rare-gloves.txt?raw";
 import rareCrossbow from "./fixtures/rare-crossbow.txt?raw";
 import rareWaystone from "./fixtures/rare-waystone.txt?raw";
 import uniqueBelt from "./fixtures/unique-belt.txt?raw";
-import { language, tradeTexts } from "../i18n";
+import { language } from "../i18n";
+import { tradeTexts } from "../i18n-game";
 import { modData, readItem } from "../mod-data";
 import { impliedTotals, DEFAULT_TRADE_OPTIONS, presetPicks, startRarity, tradeQuery, tradeRows } from "./trade";
 import {
-  activeFilters, buildExchangeQuery, buildQuery, checkSort, emptyExchange, emptySearch, exchangeSiteUrl, filterMatches, findNames, findStats, needsLogin, newGroup,
+  activeFilters, buildExchangeQuery, buildQuery, loggedQuery, checkSort, emptyExchange, emptySearch, exchangeSiteUrl, filterMatches, findNames, findStats, needsLogin, newGroup,
   searchFromQuery, setFilter, siteUrl, sortChoices, startFromItem, statText, STATS, TRADE_DATA, type AdvancedSearch,
 } from "./advanced-trade";
 
@@ -187,4 +189,12 @@ describe("in Russian", () => {
     language.value = "fr";
     expect(tradeTexts()).toBeUndefined();
   });
+});
+
+it("a problem recording never says which seller was asked for", () => {
+  const search = emptySearch("securable");
+  setFilter(search, "trade_filters", "account", { input: "SomePlayer#1234" });
+  expect(JSON.stringify(buildQuery(search))).toContain("SomePlayer#1234");
+  expect(loggedQuery(buildQuery(search))).toContain('"account":"(a seller)"');
+  expect(loggedQuery(buildQuery(search))).not.toContain("SomePlayer");
 });

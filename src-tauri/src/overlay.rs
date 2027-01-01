@@ -303,7 +303,9 @@ pub fn is_visible(app: &AppHandle) -> bool {
 /// True when an overlay window itself is in front (the user clicked into it).
 pub fn is_focused(app: &AppHandle) -> bool {
     let fg = foreground();
-    overlay_windows(app).iter().filter_map(overlay_hwnd).any(|hwnd| hwnd == fg)
+    // Asked many times a second: the windows' handles come from the app's main thread, only needed
+    // when one of its windows is in front.
+    win::foreground_is_ours() && overlay_windows(app).iter().filter_map(overlay_hwnd).any(|hwnd| hwnd == fg)
 }
 
 /// Gives the keyboard back to the game, when this overlay has it: never takes the front from

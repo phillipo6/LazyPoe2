@@ -1,3 +1,4 @@
+import "./every-language";
 import { afterEach, describe, expect, it } from "vitest";
 import { language } from "./i18n";
 import type { TierMatch } from "./item/screen-families";

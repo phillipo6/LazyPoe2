@@ -1,5 +1,6 @@
 // @vitest-environment view
 // The lines outside the prefixes and suffixes in the mod check: implicits, enchantments, runes, granted skills.
+import "../every-language";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Component } from "vue";
 import ItemView from "./ItemView.vue";

@@ -67,6 +67,28 @@ describe("the league searched", () => {
     expect(requests()).toBe(2);
   });
 
+  it("a league that starts while the app runs becomes the current one, and a refusal keeps the one known", async () => {
+    invoke.mockResolvedValue(LEAGUES);
+    const { follower } = await follow("");
+    follower.check();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(follower.league.value).toBe("New");
+    // Within the hour: nothing is asked, however many items are checked.
+    for (let i = 0; i < 20; i++) follower.check();
+    expect(requests()).toBe(1);
+    invoke.mockRejectedValue(new Error("offline"));
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    for (let i = 0; i < 20; i++) follower.check();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([follower.league.value, requests()]).toEqual(["New", 2]);
+    invoke.mockResolvedValue([{ name: "Newer", hardcore: false, indexed: true }, ...LEAGUES]);
+    await vi.advanceTimersByTimeAsync(300_000);
+    follower.check();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([follower.league.value, requests()]).toEqual(["Newer", 3]);
+    follower.stop();
+  });
+
   it("a chosen league, Standard included, works offline without asking", async () => {
     invoke.mockRejectedValue(new Error("offline"));
     const { follower, chosen } = await follow("Standard");

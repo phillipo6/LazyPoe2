@@ -4,7 +4,8 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getSettings, saveSettings, type Settings } from "../settings";
 import { CATEGORY_NAMES, prices, PRICE_UNITS, refreshPrices, type PriceUnit } from "../prices";
-import { gameName, t } from "../i18n";
+import { t } from "../i18n";
+import { gameName } from "../i18n-game";
 
 const settings = ref<Settings | null>(null);
 const refreshing = ref(false);

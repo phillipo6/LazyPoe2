@@ -1,6 +1,7 @@
 // @vitest-environment view
 // Spanish, Russian, Korean and Traditional Chinese are translated by AI, by a developer who doesn't speak
 // them: the language menu, the options and the README say it, with where to report a mistake.
+import "../every-language";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Component } from "vue";
 import readme from "../../README.md?raw";

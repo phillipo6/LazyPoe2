@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="Slot extends string | number">
 // The step to do now, as a guided craft of Advanced Crafting says it: Method 1 and the recipes.
 import { modData } from "../mod-data";
-import { gameName, t } from "../i18n";
+import { t } from "../i18n";
+import { gameName } from "../i18n-game";
 import { formatChance } from "../item/chances";
 import { iconByName } from "../item/currency";
 import type { PlanAction } from "../item/craft-method";

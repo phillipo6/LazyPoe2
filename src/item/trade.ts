@@ -781,7 +781,7 @@ export const startPercent = (preset: Preset, options: Pick<TradeOptions, "minPer
   preset === "exact" ? 100 : Math.min(100, Math.max(1, options.minPercent));
 
 /** What a row is searched from, at this share of the item's value. */
-function boundsAt(r: TradeRow, percent: number): Pick<RowPick, "min" | "max"> {
+export function boundsAt(r: TradeRow, percent: number): Pick<RowPick, "min" | "max"> {
   if (r.flag) return {};
   // Another tier is another waystone: this one alone.
   if (r.target.id === "map_tier") return { min: r.value, max: r.value };

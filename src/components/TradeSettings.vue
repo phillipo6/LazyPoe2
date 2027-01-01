@@ -13,7 +13,7 @@ const settings = ref<Settings | null>(null);
 /** The "close to it" share, kept while "exact" is picked so switching back restores it. */
 const closePercent = ref(90);
 
-const trade = () => ({ ...DEFAULT_TRADE_OPTIONS, ...settings.value?.trade });
+const trade = () => ({ view: "full" as const, ...DEFAULT_TRADE_OPTIONS, ...settings.value?.trade });
 
 /** "Always ticked" rows: the user's choice, in a fixed order. */
 const ALWAYS: { kind: AlwaysTick; label: string }[] = [
@@ -63,7 +63,18 @@ onUnmounted(() => unlisten?.());
       {{ t("Price check: press Alt + F on an item in game (or click the magnifier at the top of the overlay) and tick, in the overlay, what to search; then open it on the trade site. Alt + T opens the search straight in your browser. Both search in the league chosen at the top of the options.") }}
     </p>
 
-    <p class="name">{{ t("Items searched") }}</p>
+    <p class="name">{{ t("Price check view") }}</p>
+    <label class="check">
+      <input type="radio" name="trade-view" :checked="trade().view === 'simple'" @change="update({ view: 'simple' })" />
+      {{ t("Simple: the price, what it is based on and the cheapest listings") }}
+    </label>
+    <label class="check">
+      <input type="radio" name="trade-view" :checked="trade().view !== 'simple'" @change="update({ view: 'full' })" />
+      {{ t("Full: every filter and option") }}
+    </label>
+    <p class="help">{{ t("The Simple and Full buttons at the top of the price check change it too: your last choice is kept. The settings below apply to both views.") }}</p>
+
+    <p class="name next">{{ t("Items searched") }}</p>
     <label class="check">
       <input type="radio" name="trade-base" :checked="!trade().sameBase" @change="update({ sameBase: false })" />
       {{ t("Any item of the same kind (any body armour, any ring…): more results, a better idea of the price") }}

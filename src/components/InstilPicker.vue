@@ -3,7 +3,9 @@
 // the emotions placed. Choosing one only selects it: the button under it adds the step.
 import { computed, ref, watch } from "vue";
 import { modData } from "../mod-data";
-import { gameName, itemModText, language, t } from "../i18n";
+import { readiness } from "../item/local-data";
+import { language, t } from "../i18n";
+import { gameName, itemModText } from "../i18n-game";
 import { iconByName } from "../item/currency";
 import {
   emotionMaterials, INSTIL_PASSIVES, instilledLimit, instilledOn, INSTILLING_EMOTIONS, INSTILLING_SOURCE, otherOrders, passiveName, searchPassives, withEmotions,
@@ -40,7 +42,8 @@ const limit = computed(() => instilledLimit(props.item));
 
 const exact = computed(() => withEmotions(placed.value));
 const reordered = computed(() => otherOrders(placed.value));
-const found = computed(() => searchPassives(placed.value.length === 3 ? [...exact.value, ...reordered.value] : exact.value, query.value, effectOf));
+/** A passive is found by its name in any language: the one typed is read first. */
+const found = computed(() => readiness(query.value) && searchPassives(placed.value.length === 3 ? [...exact.value, ...reordered.value] : exact.value, query.value, effectOf));
 const matches = (p: InstilPassive) => placed.value.every((name, i) => p.emotions[i] === name);
 
 function place(name: string) {

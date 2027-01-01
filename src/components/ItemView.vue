@@ -6,8 +6,10 @@ import ItemCompare from "./ItemCompare.vue";
 import GearScore from "./GearScore.vue";
 import { computed, onUnmounted, ref, watch } from "vue";
 import { modData, readItem } from "../mod-data";
+import { languagesOf, loadLanguages, NOT_LOADED, readiness } from "../item/local-data";
 import { compareEffects, compareTotals } from "../item/compare-effects";
-import { gameName, itemModText, t } from "../i18n";
+import { t } from "../i18n";
+import { gameName, itemModText } from "../i18n-game";
 import { extraLines } from "../item/extra-lines";
 import { instilledOn } from "../item/instilling";
 import type { ItemSection } from "../settings";
@@ -131,7 +133,7 @@ function saveIn(slot: string) {
 /** The name of the item saved in a slot, to say what saving there replaces. */
 const savedName = (slot: string) => {
   const text = props.myGear?.[slot];
-  const item = text ? readItem(text) : null;
+  const item = text && readiness(text) === "ready" ? readItem(text) : null;
   return item ? item.name || item.baseType : "";
 };
 /** The same item text (line ends and spaces aside). */
@@ -139,10 +141,13 @@ const sameText = (a?: string, b?: string) => !!a && !!b && a.replace(/\s+/g, " "
 /** The slot this very item is saved in, if any: no Compare or Replace for it then. */
 const savedHere = computed(() => gearSlots.value.find((s) => sameText(props.myGear?.[s], props.itemText)));
 const comparing = ref<string | null>(null);
-const mine = computed(() => {
-  const text = comparing.value ? props.myGear?.[comparing.value] : undefined;
-  return text ? readItem(text) : null;
-});
+const mineText = computed(() => (comparing.value ? props.myGear?.[comparing.value] : undefined));
+/** My gear can be in another language than the item: compared once its words are there. */
+const mineState = computed(() => (mineText.value ? readiness(mineText.value) : "ready"));
+const mine = computed(() => (mineText.value && mineState.value === "ready" ? readItem(mineText.value) : null));
+watch(mineState, () => emit("layout"), { flush: "post" });
+// Asked for again by the user after a failure.
+watch(mineText, (text) => { if (text && mineState.value === "failed") loadLanguages(languagesOf(text)).catch(() => {}); });
 /** Passives the item allocates, its own or anointed, outside the modifiers. */
 const allocated = computed(() => [...(props.item.allocations ?? []), ...instilledOn(props.item).map((i) => props.item.enchants[i.index]!)]);
 const effectRows = computed(() => mine.value ? compareEffects(props.item, mine.value, modData) : []);
@@ -771,6 +776,7 @@ onUnmounted(() => headObserver.disconnect());
       <span v-if="!anySaved && !noGearSaved" class="manual">{{ t(MANUAL) }}</span>
     </div>
     </div>
+    <p v-if="mineState === 'failed'" class="note-bad" role="alert">{{ t(NOT_LOADED) }}</p>
     <ItemCompare
       v-if="comparing && mine" class="pane" :here="t('This item')" :mine="t('Mine: {name}', { name: mine.name || mine.baseType })"
       :scores="score && mineScore ? { here: score.total, mine: mineScore.total } : undefined" :rows="compareRows" :effects="effectRows"

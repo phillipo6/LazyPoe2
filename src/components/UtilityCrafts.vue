@@ -5,7 +5,8 @@ import { utilityData, utilityPreview, thaumaturgicFluxes, withUsualSockets } fro
 import { modData } from "../mod-data";
 import { priceLabel, prices, valueLabel } from "../prices";
 import { materialsValue } from "../item/crafting-cost";
-import { t, gameName } from "../i18n";
+import { t } from "../i18n";
+import { gameName } from "../i18n-game";
 import { craftingText } from "../crafting-text";
 import { SPECIALISED_CURRENCIES } from "../item/specialised-crafting";
 const props=defineProps<{item:ParsedItem;itemClass?:string;units?:string[];baseName?:string}>();

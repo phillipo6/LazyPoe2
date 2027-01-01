@@ -31,6 +31,8 @@ const gem = (level?: number, name = "Skyfall") => ({ name, level: level ?? null,
 async function show(...gems: object[]) {
   send("labels", { session: 7, names: [], labels: gems.map((g, i) => ({ x: 900, y: 100 * i, height: 30, text: "See the price", muted: true, gem: g })) });
   await flush();
+  await vi.dynamicImportSettled(); // What searches a gem comes with the first one.
+  await flush();
 }
 const texts = () => root.all("span", "tag").map((n) => n.text);
 const press = async (id = "0") => { send("label-press", id); await flush(); };

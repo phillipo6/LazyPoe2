@@ -25,6 +25,8 @@ fn pending_path(app: &AppHandle) -> Option<PathBuf> {
 
 /// Logs the error and tells the main window (shown now if it is open, else when it opens).
 pub fn report(app: &AppHandle, message: &str, details: &str) {
+    // Shown and copied into a bug report: without the user's Windows name (as the log, see log.rs).
+    let message = &crate::debug::anonymize(message);
     log::line(format!("[crash] {message}"));
     if !details.is_empty() {
         log::line(format!("[crash] {details}"));
@@ -79,10 +81,3 @@ pub fn take_pending_crash(app: AppHandle) -> Option<String> {
     Some(text)
 }
 
-/// Development only: a panic on demand, to see the dialog.
-#[tauri::command]
-pub fn test_crash() {
-    if cfg!(debug_assertions) {
-        std::thread::spawn(|| panic!("Test crash (development build)"));
-    }
-}

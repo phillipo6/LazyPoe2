@@ -467,3 +467,7 @@ export function exchangeFilters(x: ExchangeSearch): Record<string, unknown> {
 }
 export const buildExchangeQuery = (x: ExchangeSearch) => ({ query: exchangeFilters(x), sort: { have: "asc" }, engine: "new" });
 export const exchangeSiteUrl = (x: ExchangeSearch, league: string) => exchangeSearchUrl(exchangeFilters(x), league);
+
+/** A search as written in a problem recording: it says that a seller was asked for, never who. */
+export const loggedQuery = (query: object): string =>
+  JSON.stringify(query, (key, value) => (key === "account" ? "(a seller)" : value));

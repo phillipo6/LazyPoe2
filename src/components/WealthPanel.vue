@@ -6,9 +6,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { loadLeagues, prices, refreshPrices } from "../prices";
 import UnreadGameNote from "./UnreadGameNote.vue";
-import { gameName, language, short, t } from "../i18n";
+import { language, short, t } from "../i18n";
+import { gameName } from "../i18n-game";
 import { shownColor, type Settings } from "../settings";
 import { DISCORD_URL } from "../links";
+import { unpack } from "../wealth/capture";
 import icons from "../wealth/icons.json";
 import { isNewSize, savedSize, type GameSize } from "../wealth/new-size";
 import { readStash } from "../wealth/stash-reader";
@@ -201,9 +203,9 @@ async function refreshNow() {
     // Only reached from the button: one click, one screen read.
     const next = await refresh(archive.value, at, selected.value, {
       capture: async () => {
-        const image = await invoke<{ width: number; height: number; data: number[]; game: { width: number; height: number } }>("wealth_capture");
+        const image = unpack(await invoke<ArrayBuffer>("wealth_capture"));
         remember({ size: image.game });
-        return { ...image, data: new Uint8Array(image.data) };
+        return image;
       },
       read: readStash,
       prices: async () => {

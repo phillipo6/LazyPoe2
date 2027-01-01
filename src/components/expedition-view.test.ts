@@ -111,7 +111,7 @@ it("shows each rumour read with its tier, zone and text, the best marked, the un
 
 it("comes after the stash tab and before the prices: its window names a priced item", () => {
   const handler = overlay.slice(overlay.indexOf('("screen-read"'));
-  const [stash, rumours, prices] = ["await stashRead.shown", "if (payload.rumours)", "showPriceLabels(payload.lines, false"].map((s) => handler.indexOf(s));
+  const [stash, rumours, prices] = ["await stashRead.shown", "if (payload.rumours)", "showPriceLabels(payload.lines, payload.session"].map((s) => handler.indexOf(s));
   expect(stash).toBeGreaterThan(0);
   expect(rumours).toBeGreaterThan(stash!);
   expect(prices).toBeGreaterThan(rumours!);

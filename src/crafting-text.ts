@@ -1,4 +1,5 @@
-import { t, modText } from "./i18n";
+import { t } from "./i18n";
+import { modText } from "./i18n-game";
 
 /** Preview prose uses UI dictionaries; augment stats use the game's mod translations. */
 export function craftingText(english: string): string {

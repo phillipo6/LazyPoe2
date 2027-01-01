@@ -1,5 +1,6 @@
 // Renders a LazyPoe2 view for a screenshot, with a fake Tauri backend.
 // URL: /scripts/screenshots/index.html?view=overlay|main&item=<fixture>&lang=en|fr|es|ru&pick=exalted,chaos&options=1
+// &setup=new|known: the first setup, as a new player or one who already used LazyPoe2 sees it. Nothing is saved.
 // Captured by scripts/screenshots.ps1.
 
 import { createApp, nextTick } from "vue";
@@ -218,6 +219,7 @@ Quality: +5%
 --------
 Sockets: G G G`,
 };
+const asks = params.get("asks")?.split(",");
 const wanted = params.get("item") ?? "rare-crossbow";
 const plainText = MADE[wanted] ?? (fixtures[`../../src/item/fixtures/${wanted}.txt`] as string);
 /** &corrupted=1: the same item, Corrupted. */
@@ -241,7 +243,7 @@ const settings = {
     tradeSite: { code: "KeyT", vk: 0x54, modifiers: ["Alt"], label: "Alt + T" },
     compare: { code: "", vk: 0, modifiers: [], label: "Not set" },
     hideout: { code: "F5", vk: 0x74, modifiers: [], label: "F5" },
-    keepOpen: { code: "ShiftLeft", vk: 0x10, modifiers: [], label: "Shift" },
+    keepOpen: params.get("setup") ? { code: "AltLeft", vk: 0x12, modifiers: [], label: "Alt" } : { code: "ShiftLeft", vk: 0x10, modifiers: [], label: "Shift" },
     closeOverlay: { code: "Escape", vk: 0x1b, modifiers: [], label: "Escape" },
     notepad: { code: "", vk: 0, modifiers: [], label: "Not set" },
     advancedCrafting: { code: "", vk: 0, modifiers: [], label: "Not set" },
@@ -319,8 +321,6 @@ const settings = {
     ? { "rumour:stardrinker": { tier: "S", text: "My favourite: always worth the trip." }, "rumour:endless-cliffs": { removed: true }, "own-1": { kind: "rumour", name: "A rumour of my own...", detail: "Some island", tier: "C", text: "What I think of it." } }
     : {}) as Record<string, object>,
   screenRead: true,
-  screenReadFollow: true,
-  screenReadInterval: 2,
   screenReadBest: true,
   screenReadBestColor: params.get("best") ?? "#2fd6a6",
   screenReadColumnColor: params.get("column") ?? "",
@@ -331,7 +331,7 @@ const settings = {
   defaultCurrencies: (params.get("pick") ?? "").split(",").filter(Boolean),
   currencyMulti: params.get("multi") === "1",
   prices: { enabled: true, league: "", units: (params.get("units") ?? "exalted").split(",") },
-  trade: { sameBase: false, minPercent: 100, saleType: "securable", tickTierMin: 1, tickTier: 2, bestTiers: 2, listings: 10, totals: "both", uniqueTicks: "rolled", uniqueCorrupted: params.get("uniqueCorrupted") === "any" ? "any" : "item", waystoneTicks: "stats", alwaysTick: [], startTicks: "settings", account: "", rarityFilter: "normal-magic" },
+  trade: { sameBase: false, minPercent: 100, saleType: "securable", tickTierMin: 1, tickTier: 2, bestTiers: 2, listings: 10, totals: "both", uniqueTicks: "rolled", uniqueCorrupted: params.get("uniqueCorrupted") === "any" ? "any" : "item", waystoneTicks: "stats", alwaysTick: [], startTicks: "settings", account: "", rarityFilter: "normal-magic", view: params.get("simple") || params.get("setup") === "new" ? "simple" : "full" },
   chatCommands: params.get("chat") === "1",
   travelAccepted: 0,
   tradeLogin: 0,
@@ -360,7 +360,10 @@ const settings = {
   quitWithGame: false,
   lastUpdateCheck: Math.floor(Date.now() / 1000),
   supporter: null,
-  lastSeenVersion: params.get("seen") ?? "0.3.6",
+  lastSeenVersion: params.get("seen") ?? (params.get("setup") === "new" ? (params.get("version") ?? "0.1.0") : "0.3.6"),
+  setupDone: !params.get("setup"),
+  setupOpened: false,
+  newPlayer: params.get("setup") === "new",
 };
 
 // The overlay view loads with ?view=overlay, like the real overlay window.
@@ -369,6 +372,7 @@ mockWindows(view === "overlay" ? "overlay" : "main");
 interface Saved { id: string; kind: string; name: string; [key: string]: unknown }
 /** The saved crafts and trades, kept while the page is open. */
 let saved: Saved[] = [];
+let autostart = params.get("setup") !== "new";
 let travel = { on: ["on", "login"].includes(params.get("travel") ?? ""), login: ["login", "saved"].includes(params.get("travel") ?? ""), state: params.get("login") ?? "unknown", doubt: params.has("doubt") };
 mockIPC(
   (cmd, args) => {
@@ -490,13 +494,16 @@ mockIPC(
         // &none=1: nothing listed.
         if (params.get("none")) return { id: "demo", total: 0, result: [] };
         if (params.get("age") && !(args as { fresh: boolean }).fresh) return { id: "demo", total: 1234, result: Array.from({ length: 30 }, (_, i) => `l${i}`), age: Number(params.get("age")) };
+        // &asks=4,5,40:exalted: these listings alone, a seller each (&total=: how many the site found).
+        if (asks) return { id: "demo", total: Number(params.get("total") ?? asks.length), result: asks.map((_, i) => `l${i}`) };
+        if (params.get("slow")) return new Promise(() => {});
         return { id: "demo", total: 1234, result: Array.from({ length: 30 }, (_, i) => `l${i}`) };
       case "trade_fetch":
         return (args as { ids: string[] }).ids.map((id, i) => ({
           id,
           listing: {
-            price: { amount: [1, 1, 2, 3, 3, 5, 8, 10, 15, 20][i] ?? 25, currency: i < 7 ? "exalted" : "divine" },
-            account: { name: `${["Oswald", "MistyRain", "Kiwi_Bow", "Tarn"][i % 4]}#1234` },
+            price: asks ? { amount: Number(asks[i]!.split(":")[0]), currency: asks[i]!.split(":")[1] ?? "divine" } : { amount: [1, 1, 2, 3, 3, 5, 8, 10, 15, 20][i] ?? 25, currency: i < 7 ? "exalted" : "divine" },
+            account: { name: `${["Oswald", "MistyRain", "Kiwi_Bow", "Tarn", "Farrow", "Isolde", "Bram", "Nettle", "Corvin", "Wren"][i % (asks ? 10 : 4)]}#1234` },
             hideout_token: travel.login ? "demo" : undefined,
             whisper: i % 3 ? undefined : "@Oswald Hi, I would like to buy…",
             indexed: new Date(Date.now() - (i + 1) * 47 * 60000).toISOString(),
@@ -541,6 +548,18 @@ mockIPC(
         return stashPixels;
       case "show_labels":
         return emit("labels", args);
+      // Beta only (src/ritual). &ritual=<json>: what the option says of itself.
+      case "ritual_status":
+      case "ritual_download":
+      case "ritual_cancel":
+      case "ritual_turn":
+        return { on: false, set: null, job: null, unfinished: null, folder: "C:\\Users\\…\\ritual-beta", ...JSON.parse(params.get("ritual") ?? "{}") };
+      case "ritual_quotes": {
+        const quote = (base: string, value: number, wide = false) => ({ base, value, listings: 60, corrupted: false, wide });
+        return { league: (args as { league: string }).league, at: Date.now(), quotes: { "Ashen Stride": [quote("One", 1), quote("Two", 6)], "Dusk Plate": [quote("One", 0.02)], "Hollow Bow": [quote("One", 2, true)] } };
+      }
+      case "show_ritual":
+        return emit("ritual", { session: 1, left: 0, top: 0, layer: (args as { layer: unknown }).layer });
       // Its options are read once here; the column goes where the window usually ends.
       case "well_options": {
         const { left, top, right, bottom, height } = (args as { options: Record<"left" | "top" | "right" | "bottom" | "height", number> }).options;
@@ -558,8 +577,14 @@ mockIPC(
         return params.get("supporter") === "1";
       case "plugin:app|version":
         return params.get("version") ?? "0.1.0";
-      case "plugin:autostart|is_enabled":
+      case "open_by_itself":
         return true;
+      case "plugin:autostart|is_enabled":
+        return autostart;
+      case "plugin:autostart|enable":
+      case "plugin:autostart|disable":
+        autostart = cmd.endsWith("|enable");
+        return null;
       default:
         return WINDOW_ANSWERS[cmd] ?? null;
     }
@@ -634,7 +659,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     createApp(LabelsView).mount(document.body.appendChild(document.createElement("div")));
     await wait(200);
     await emit("screen-stash", { session: 1, window: "overlay", stash: { width, height, x: 0, y: 0, game: { width: Math.round((naturalHeight * 16) / 9), height: naturalHeight } } });
-    await emit("screen-read", { lines: [], error: null, window: "overlay", auto: false, session: 1 });
+    await emit("screen-read", { lines: [], error: null, window: "overlay", session: 1 });
   }
   // &screen=well|options|none: a screen read at the Well of Souls (Cavalry Boots), its labels over
   // the page: with the item's tooltip, with the options only (item=none: not recognised), with
@@ -655,8 +680,18 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       const at = tags.indexOf((e.target as HTMLElement).closest(".tag")!);
       if (at >= 0) void emit("label-press", String(at));
     });
+    // &screen=ritual (beta only): made-up rewards, at the places of a real 1440 px high screen. &state=off|missing.
+    if (screen === "ritual") {
+      const cell = 70 * scale;
+      const reward = (c: number, r: number, w: number, h: number, kind: string | null, name: string | null) => ({ x: Math.round(409 * scale + c * cell), y: Math.round(356 * scale + r * cell), width: w * cell, height: h * cell, kind, name });
+      const all = [reward(0, 0, 2, 2, "unique", "Dusk Plate"), reward(2, 0, 2, 3, "unique", "Ashen Stride"), reward(0, 2, 2, 3, "unique", "Hollow Bow"), reward(0, 5, 1, 1, "omen", "Omen of Sinistral Exaltation"), reward(1, 5, 1, 1, "omen", "Omen of Catalysing Exaltation"), reward(0, 6, 1, 1, null, null), reward(0, 7, 2, 2, "unique", "Unknown Shield"), reward(0, 9, 1, 1, "stack", "Greater Exalted Orb")];
+      const state = params.get("state") ?? "ready";
+      await wait(300);
+      await emit("screen-read", { lines: [], error: null, window: "overlay", session: 1, ritual: { state, right: Math.round(1250 * scale), top: Math.round(356 * scale), bottom: Math.round(1057 * scale), cell, rewards: state === "ready" ? all : [] } });
+      return;
+    }
     const lines = screen === "runeshape" ? rewards : screen === "none" ? [at("Inventory", 20, 20, 90)] : [...(screen === "well" ? tooltip : []), ...options];
-    await emit("screen-read", { lines, error: null, window: "overlay", auto: false, session: 1 });
+    await emit("screen-read", { lines, error: null, window: "overlay", session: 1 });
   }
   await nextTick();
   await wait(300);

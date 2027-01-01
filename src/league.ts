@@ -42,9 +42,12 @@ export function followLeague(chosen: () => string | undefined, recovered: () => 
   return {
     /** "" while unknown. */
     league,
-    /** At start and when the settings change: asks for the current league when it's needed and nothing is under way. */
+    /** At start, when the settings change and at each item: asks for the current league when it's needed and nothing is under way. */
     check() {
-      if (unknown() && !trying && timer === undefined) attempt();
+      if (chosen() !== "" || trying || timer !== undefined) return;
+      if (unknown()) attempt();
+      // Known: asked again once in a while (prices.ts), a new league can have started since.
+      else void loadLeagues().catch(() => {});
     },
     /** For a search: waits for the answer under way, or asks again. "" when still unknown. */
     async resolve(): Promise<string> {

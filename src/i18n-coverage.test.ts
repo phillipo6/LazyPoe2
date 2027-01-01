@@ -1,3 +1,4 @@
+import "./every-language";
 import { expect, it } from "vitest";
 import modData from "./data/mod-data.json";
 import rareGloves from "./item/fixtures/rare-gloves.txt?raw";

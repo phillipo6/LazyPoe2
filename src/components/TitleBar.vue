@@ -14,8 +14,10 @@ import { t } from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 
 // backOpen: a view without its own title bar button (Wealth, Notepad) is open; the back arrow closes it.
-const props = defineProps<{ optionsOpen?: boolean; helpOpen?: boolean; backOpen?: boolean; playedPending?: boolean }>();
-const emit = defineEmits<{ toggleOptions: []; toggleHelp: []; back: []; closing: []; abandonPlayed: []; pinned: [on: boolean] }>();
+const props = defineProps<{ optionsOpen?: boolean; helpOpen?: boolean; backOpen?: boolean; playedPending?: boolean;
+  /** The first setup is open: What's new waits for its end. On screen (`staying`), it stays while another program than the game is in front. */
+  setupOpen?: boolean; staying?: boolean }>();
+const emit = defineEmits<{ toggleOptions: []; toggleHelp: []; back: []; closing: [byCross: boolean]; abandonPlayed: []; pinned: [on: boolean] }>();
 
 const edition = __EDITION__;
 const version = ref("");
@@ -45,10 +47,11 @@ async function unpin() {
   pinned.value = false;
   await win().setAlwaysOnTop(false);
 }
-async function close() {
-  await closeOptionsWindow(() => emit("closing"), unpin, () => win().close());
+async function close(byCross = false) {
+  await closeOptionsWindow(() => emit("closing", byCross), unpin, () => win().close());
 }
 let unlistenGame: UnlistenFn | undefined;
+let unlistenFront: UnlistenFn | undefined;
 onMounted(async () => {
   unlistenGame = await listen("outside-focused", () => {
     // Ignore a queued notification once this webview has already regained focus.
@@ -58,10 +61,13 @@ onMounted(async () => {
       invoke("send_played", { windowAction: "hide" }).catch(() => {});
       return;
     }
+    // Looking at another overlay's keys doesn't close the setup: only the game does, below.
+    if (props.staying) return;
     onOutsideFocus(pinned.value, close);
   });
+  unlistenFront = await listen("game-in-front", () => { if (props.staying) onOutsideFocus(pinned.value, close); });
 });
-onUnmounted(() => unlistenGame?.());
+onUnmounted(() => { unlistenGame?.(); unlistenFront?.(); });
 </script>
 
 <template>
@@ -71,6 +77,7 @@ onUnmounted(() => unlistenGame?.());
       type="button"
       class="release"
       :class="{ edition }"
+      :disabled="setupOpen"
       :title="t('What\'s new')"
       :aria-label="t('What\'s new')"
       @click="showWhatsNew"
@@ -120,7 +127,7 @@ onUnmounted(() => unlistenGame?.());
       <button :title="t('Maximize')" :aria-label="t('Maximize')" @click="toggleMaximize">
         <AppIcon name="maximize"/>
       </button>
-      <button class="close" :title="t('Close to the tray')" :aria-label="t('Close')" @click="close">
+      <button class="close" :title="t('Close to the tray')" :aria-label="t('Close')" @click="close(true)">
         <AppIcon name="x"/>
       </button>
     </div>
@@ -133,6 +140,8 @@ onUnmounted(() => unlistenGame?.());
 .title { display: flex; align-items: center; gap: 0.35em; flex: 1; min-width: 0; white-space: nowrap; color: var(--text); font-weight: 800; font-size: calc(var(--u) * 1.08); }
 .release { padding: 0 0.2em; margin: 0 -0.2em; font: inherit; background: none; border-radius: 3px; white-space: nowrap; }
 .release.edition { color: var(--accent); }
+.release:disabled { color: inherit; background: none; }
+.release.edition:disabled { color: var(--accent); }
 .release:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 3px; }
 /* Dark discs: readable on any colour of the glass. The whole height of the bar is clickable. */
 .buttons { display: flex; height: 100%; padding-right: 0.35em; }

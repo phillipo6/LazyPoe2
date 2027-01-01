@@ -42,11 +42,8 @@ export const RU: Record<string, string> = {
     "Если закрыть, свернуть или покинуть «Богатство», автоматический возврат отменяется. При переходе в другое приложение фокус не перехватывается: откройте «Богатство» вручную, чтобы увидеть результат. Запоздалый ответ никогда не открывает его снова и не отправляет другую команду.",
   "Theme": "Тема",
   "Original": "Исходная",
-  "Obsidian and gold": "Обсидиан и золото",
   "Changes all windows immediately. Screen note styles and item colors stay yours.":
     "Сразу меняет все окна. Стили заметок на экране и цвета предметов остаются вашими.",
-  "Choose Original or Obsidian and gold in Options > Language and window. The theme is saved for all windows; screen note styles and item colors are preserved.":
-    "Выберите «Исходная» или «Обсидиан и золото» в «Настройки > Язык и окно». Тема сохраняется для всех окон; стили заметок на экране и цвета предметов не меняются.",
   "Quit LazyPoe2 when Path of Exile 2 closes": "Закрывать LazyPoe2 вместе с Path of Exile 2",
   "After the game has run, LazyPoe2 quits once it stays closed for 10 seconds, so a restart doesn't count.":
     "После того как игра была запущена, LazyPoe2 закрывается, когда она остаётся закрытой 10 секунд, поэтому перезапуск не считается.",
@@ -82,8 +79,6 @@ export const RU: Record<string, string> = {
     "Тяните за края или за этот угол, чтобы изменить размер",
   "Screen notes stay visible. Drag with the main menu focused; otherwise locked and clicks pass through. Edit tasks here.":
     "Заметки остаются на экране. Их можно перетаскивать, пока активно главное меню; в остальное время они заблокированы и пропускают щелчки. Задачи изменяются здесь.",
-  "Save plain text, bullets or tasks locally, each with a title. Pin styled screen notes, with or without their title; drag or resize them while the main menu is focused; otherwise they lock and let clicks pass through.":
-    "Сохраняйте на этом компьютере обычный текст, маркированные списки или задачи, каждую заметку со своим заголовком. Закрепляйте оформленные заметки на экране, с заголовком или без; перемещайте их и меняйте размер, пока активно главное меню; в остальное время они заблокированы и пропускают щелчки.",
   "Give each note a title to recognize it in Notepad (untitled notes show as Note 1, Note 2…); tick Show title on screen note to add it as a header on the screen note. Choose plain text, bullets or tasks with a priority per line. Show screen note keeps it visible; while the main menu is focused, drag it to move it, or drag its edges or bottom-right corner to resize it (each note keeps its own size). Otherwise the whole note is locked and clicks pass through. Edit tasks and style in Notepad, or double-click an unlocked screen note to open it there; Hide screen note, the × on an unlocked screen note, or Delete removes it from the screen; only Delete, once confirmed, erases it from Notepad.":
     "Дайте каждой заметке заголовок, чтобы узнавать её в блокноте (заметки без заголовка называются «Заметка 1», «Заметка 2»…); включите «Показывать заголовок в заметке на экране», чтобы он был и там. Выберите обычный текст, маркированный список или задачи с приоритетом у каждой строки. «Показать заметку на экране» оставляет её видимой; пока активно главное меню, перетаскивайте её, а за края или правый нижний угол меняйте размер (у каждой заметки свой). В остальное время заметка заблокирована и пропускает щелчки. Изменяйте задачи и стиль в блокноте или дважды щёлкните разблокированную заметку на экране, чтобы открыть её там; «Скрыть заметку на экране», × на разблокированной заметке или «Удалить» убирают её с экрана; только «Удалить» после подтверждения стирает её из блокнота.",
   "Minimal": "Минимализм",
@@ -95,12 +90,8 @@ export const RU: Record<string, string> = {
     "Выберите «Витраж и сланец» (по умолчанию: цветное стекло на тёмном камне), «Витраж», «Сланец и золото» (строгая: тёмный камень, тонкие золотые линии), «Аметист и золото» или «Минимализм» в «Настройки > Язык и окно». Тема сохраняется для всех окон; стили заметок на экране и выбранные вами цвета не меняются.",
   "Choose English, French, Spanish, Russian, Korean or Traditional Chinese in Options > Language and window. An item copied from a game in one of these languages is read whatever the interface language. Spanish, Russian, Korean and Traditional Chinese are in beta: translated by AI, in languages the developer doesn't speak. Mistakes are likely and some names can stay in English: please report them on GitHub or Discord, with the buttons under the language.":
     "Выберите английский, французский, испанский, русский, корейский или традиционный китайский в «Настройки > Язык и окно». Предмет, скопированный из игры на любом из этих языков, читается при любом языке интерфейса. Испанский, русский, корейский и китайский переводы — бета: они сделаны ИИ, а разработчик не говорит на этих языках. Ошибки вероятны, некоторые названия могут остаться на английском: пожалуйста, сообщайте о них на GitHub или в Discord кнопками под выбором языка.",
-  "Save, edit, delete and copy texts or regex rules exactly. Stored locally on this device.":
-    "Сохраняйте, изменяйте, удаляйте и копируйте тексты и регулярные выражения без искажений. Всё хранится на этом компьютере.",
   "Open Notepad from the main window or assign its shortcut in Options → Shortcuts; no key is assigned by default.":
     "Откройте блокнот из главного окна или назначьте ему клавишу в «Настройки → Горячие клавиши»; по умолчанию клавиши нет.",
-  "Write text and choose Save text. Edit text updates an entry; Delete removes it. Saved entries persist locally on this device.":
-    "Напишите текст и выберите «Сохранить текст». «Изменить текст» обновляет запись; «Удалить» убирает её. Сохранённые записи остаются на этом компьютере.",
   "Copy puts the exact saved text on the clipboard. You can prepare regex rules with poe.re; Notepad never runs regex automatically or sends text to the game.":
     "«Копировать» помещает сохранённый текст в буфер обмена без изменений. Регулярные выражения можно подготовить на poe.re; блокнот никогда не выполняет их сам и не отправляет текст в игру.",
   "Notepad": "Блокнот",
@@ -366,7 +357,7 @@ export const RU: Record<string, string> = {
   "Support LazyPoe2": "Поддержать LazyPoe2",
   "Close": "Закрыть",
   "Cancel": "Отмена",
-  "Change": "Изменение",
+  "Change": "Изменить",
   "After": "После",
   "Language": "Язык",
   "Overlay": "Оверлей",
@@ -427,7 +418,6 @@ export const RU: Record<string, string> = {
   "Can roll by replacing a mod (Chaos Orb)": "Может выпасть взамен другого свойства (сфера хаоса)",
   "Vaal Orb: corruption enchantments": "Сфера ваал: зачарования от осквернения",
   "One of these can be added ({n}):": "Может быть добавлено одно из них ({n}):",
-  "Essences: guaranteed modifier ({n})": "Сущности: гарантированное свойство ({n})",
   "special": "особое",
   "prefix": "префикс",
   "suffix": "суффикс",
@@ -531,11 +521,6 @@ export const RU: Record<string, string> = {
     "Свойств нет: скопируйте предмет клавишей проверки свойств (расширенная копия), чтобы увидеть их.",
   "Click a modifier to mark it dangerous for your build, again for brick (can't run it), again for wanted, again to clear it. Your marks are kept for every waystone.":
     "Щёлкните свойство, чтобы отметить его опасным для вашего билда, ещё раз — непроходимым, ещё раз — нужным, ещё раз — снять отметку. Отметки сохраняются для всех путевых камней.",
-  "One profile per build: what's dangerous for one character may be fine for another. The overlay uses the one picked here, and can switch.":
-    "Один профиль на билд: опасное для одного персонажа может быть безобидным для другого. Оверлей использует выбранный здесь профиль; его можно сменить и там.",
-  "Prices (poe.ninja)": "Цены (poe.ninja)",
-  "Turn prices on in Options → Prices to see what the items on screen are worth.":
-    "Включите цены в «Настройки → Цены», чтобы видеть, сколько стоят предметы на экране.",
   "Modifiers of: {item}": "Свойства предмета: {item}",
   "Each of these modifiers has a single range, no tiers. The percentage is where the value falls in it.": "У каждого из этих свойств один диапазон, без тиров. Процент показывает место значения в диапазоне.",
   "fixed value": "постоянное значение",
@@ -567,8 +552,6 @@ export const RU: Record<string, string> = {
   "Fractured": "Расколото",
   "max": "макс.",
   "Tier": "Тир",
-  "the item's best tier": "лучший тир предмета",
-  "the item's {n} best tiers": "{n} {n|лучший тир|лучших тира|лучших тиров} предмета",
   "Price check: tick what to search on the trade site":
     "Проверка цены: отметьте, что искать на торговом сайте",
   "Weapon": "Оружие",
@@ -728,7 +711,6 @@ export const RU: Record<string, string> = {
     "Удаляет свойство самого низкого уровня (Предзнаменование оттачивания): здесь уровни неизвестны.",
   "The removed modifier's family can come back too.":
     "Семейство удалённого свойства тоже может вернуться.",
-  "Removes only a Desecrated modifier.": "Удаляет только очернённое свойство.",
   "No {side} modifier to remove.": "Нет свойств для удаления ({side}).",
   "No modifier to remove.": "Нет свойств для удаления.",
   "Removes two of your {n} {what} at random.": "Удаляет два случайных из {n} ({what}).",
@@ -761,8 +743,6 @@ export const RU: Record<string, string> = {
     "Ни одна совершенная или осквернённая сущность не подходит к этому предмету.",
   "Turns the item Rare and adds the guaranteed modifier.":
     "Делает предмет редким и добавляет гарантированное свойство.",
-  "Removes {side} at random, then adds the guaranteed modifier.":
-    "Удаляет {side} случайным образом, затем добавляет гарантированное свойство.",
   "a prefix": "префикс",
   "a suffix": "суффикс",
   "a modifier": "свойство",
@@ -824,8 +804,6 @@ export const RU: Record<string, string> = {
     "Предзнаменование разложения: заменяет все свойства нераскрытыми (до 6) и оскверняет предмет.",
   "Guaranteed {lord} modifier (weapons and jewellery).":
     "Гарантированное свойство ({lord}; оружие и бижутерия).",
-  "The current modifiers are replaced: the item gets 4 new random ones.":
-    "Текущие свойства заменяются: предмет получает 4 новых случайных.",
   "Omen: the item gets the maximum number of prefixes.":
     "Предзнаменование: предмет получает максимум префиксов.",
   "Omen: the item gets the maximum number of suffixes.":
@@ -844,8 +822,6 @@ export const RU: Record<string, string> = {
   "Omen: catalyst quality is consumed to favour its modifier type.":
     "Предзнаменование: качество от катализатора расходуется, чтобы повысить шанс свойств его типа.",
   "No {side} to remove.": "Нечего удалять: {side}.",
-  "Removes the lowest level modifier first: its family can come back too.":
-    "Сначала удаляет свойство самого низкого уровня: его семейство тоже может вернуться.",
   "Removes a random {side} first: the removed one's family can come back too.":
     "Сначала удаляет случайный {side}: семейство удалённого тоже может вернуться.",
   "modifier": "свойство",
@@ -968,7 +944,6 @@ export const RU: Record<string, string> = {
   "Copies the hovered item and shows the overlay.":
     "Копирует предмет под курсором и показывает оверлей.",
   "Keep overlay open (hold)": "Не закрывать оверлей (удерживать)",
-  "Hold it while moving the mouse away.": "Удерживайте, пока отводите курсор.",
   "Close overlay": "Закрыть оверлей",
   "Only active while the overlay is shown.": "Действует, только пока показан оверлей.",
   "Open the LazyPoe2 window": "Открыть окно LazyPoe2",
@@ -1000,7 +975,6 @@ export const RU: Record<string, string> = {
   "Also while the game is in front": "Также когда игра на переднем плане",
   "You can also set a shortcut to open the window, under Shortcuts, or click the tray icon.":
     "Окно можно открывать и горячей клавишей (раздел «Горячие клавиши») или щелчком по значку в области уведомлений.",
-  "Automatic (Windows language)": "Автоматически (язык Windows)",
   "Items copied from a French game client are read too, whatever this setting.":
     "Предметы, скопированные из французского клиента игры, тоже читаются при любом выборе.",
   "Text size": "Размер текста",
@@ -1509,14 +1483,6 @@ export const RU: Record<string, string> = {
     "× справа вверху закрывает его, закреплён он или нет. Остальные закреплённые оверлеи остаются открытыми.",
   "Every shortcut can be changed in Options → Shortcuts, with a key or a mouse button.":
     "Каждую горячую клавишу можно сменить в «Настройки → Горячие клавиши» на клавишу или кнопку мыши.",
-  "1 section": "1 раздел",
-  "{n} sections": "{n} {n|раздел|раздела|разделов}",
-  "Read again when the page changes": "Читать снова при смене страницы",
-  "While price labels are shown, the list (stash tab, tome…) is read again by itself, without pressing the key: at once when its page changes, and every few seconds anyway. Only the list's part of the screen: about a quarter of a second of one processor core each read. Nothing runs once the labels are gone (list closed, or nothing priced left).":
-    "Пока показаны цены, список (вкладка тайника, том…) перечитывается сам, без нажатия клавиши: сразу при смене страницы и в любом случае каждые несколько секунд. Только часть экрана со списком: каждое чтение занимает около четверти секунды одного ядра процессора. Когда цены исчезают (список закрыт или оценивать больше нечего), ничего не работает.",
-  "Read every": "Читать каждые",
-  "Shorter: prices follow sooner, more processor use (2 s: about an eighth of one core while the labels are shown).":
-    "Чаще: цены обновляются быстрее, но нагрузка на процессор выше (2 с: около восьмой части одного ядра, пока показаны цены).",
   "Shortcuts, build profiles, item and map rules, prices, backup of your settings.":
     "Горячие клавиши, профили билдов, правила предметов и карт, цены, резервная копия настроек.",
   "How the overlay closes": "Как закрывается оверлей",
@@ -3247,4 +3213,105 @@ export const RU: Record<string, string> = {
   "How close to the best roll": "Близость к лучшему значению",
   "Optional, off by default: beside each modifier, a small percentage tells how close its value is to the best one possible on that base, all tiers together. A poor T1 and a perfect T1 no longer look the same. Turn it on in Options → Item check.": "Необязательно, по умолчанию выключено: небольшой процент рядом с каждым свойством показывает, насколько его значение близко к лучшему возможному на этой основе, по всем тирам. Слабый T1 и идеальный T1 больше не выглядят одинаково. Включается в «Настройки → Проверка предмета».",
   "Options → Item check can show a percentage beside each modifier, off by default: its value divided by the best one possible on this base, all tiers together. When the item level is too low for the best tier, the best stays the same and the hover text gives what this level allows. With several values, it is their average. The gear score doesn't use it.": "«Настройки → Проверка предмета» может показывать процент рядом с каждым свойством (по умолчанию выключено): его значение, делённое на лучшее возможное на этой основе, по всем тирам. Если уровень предмета слишком низок для лучшего тира, лучшее значение остаётся тем же, а подсказка показывает, что доступно при этом уровне. Если значений несколько, берётся их среднее. Оценка экипировки его не использует.",
+  "1 more line": "ещё 1 строка",
+  "Also searched with: {list}. Full shows them.": "В поиске также учтено: {list}. Это видно в полном виде.",
+  "Asking prices, not sales: it may sell for less.": "Это запрашиваемые цены, а не продажи: предмет может уйти дешевле.",
+  "Asking the trade site for similar items.": "Ищем похожие предметы на торговом сайте.",
+  "Cheapest listings": "Самые дешёвые предложения",
+  "From {n} sellers: each one counts once in the price.": "Продавцов: {n}. Каждый учтён в цене один раз.",
+  "Full": "Полный",
+  "Full: every filter and option": "Полный: все фильтры и параметры",
+  "Full: every filter and option.": "Полный: все фильтры и параметры.",
+  "No listing passes all of these filters together. Untick one, then press Search prices.": "Ни одно предложение не проходит все эти фильтры сразу. Снимите одну отметку и нажмите «Найти цены».",
+  "No usable price": "Нет пригодной цены",
+  "None of the listings read has a price that can be shown here.": "Ни у одного из прочитанных предложений нет цены, которую можно показать здесь.",
+  "Not sorted by price": "Сортировка не по цене",
+  "Nothing like it for sale": "Ничего похожего в продаже нет",
+  "One search on the trade site's exchange.": "Один поиск в разделе обмена торгового сайта.",
+  "Or keep one or two lines ticked below, then press Search prices.": "Или оставьте отмеченными одну-две строки ниже и нажмите «Найти цены».",
+  "Price check view": "Вид проверки цены",
+  "Searched with": "Искали по строкам",
+  "Show the sellers": "Показать продавцов",
+  "Simple": "Простой",
+  "Simple: the price at a glance.": "Простой: цена с первого взгляда.",
+  "Simple: the price, what it is based on and the cheapest listings": "Простой: цена, на чём она основана, и самые дешёвые предложения",
+  "Suggested price": "Рекомендуемая цена",
+  "The Simple and Full buttons at the top of the price check change it too: your last choice is kept. The settings below apply to both views.": "Вид меняют и кнопки «Простой» и «Полный» вверху окна проверки цены: последний выбор сохраняется. Настройки ниже действуют для обоих видов.",
+  "The ticks changed: press Search prices for a new price.": "Отметки изменились: нажмите «Найти цены», чтобы получить новую цену.",
+  "The {n} cheapest ask": "Цены {n} самых дешёвых:",
+  "The {n} for sale ask": "Цены всех предложений ({n}):",
+  "from {min}": "от {min}",
+  "listed {age} ago": "выставлено {age} назад",
+  "poe.ninja price, updated {age} ago. The game's exchange can differ.": "Цена poe.ninja, обновлена {age} назад. Курс игровой биржи может отличаться.",
+  "up to {max}": "до {max}",
+  "{low} to {high}": "{low} – {high}",
+  "{n} for sale": "в продаже: {n}",
+  "{n} left out: the rate of their currency isn't known.": "Не учтено: {n}. Курс их валюты неизвестен.",
+  "{n} more lines": "ещё {n} {n|строка|строки|строк}",
+  "{n} uniques share this base: Full lists them.": "Уникальных предметов на этой основе: {n}. Их список — в полном виде.",
+  "Many similar listings": "Много похожих предложений",
+  "Some similar listings": "Есть похожие предложения",
+  "Few listings": "Мало предложений",
+  "Prices far apart": "Большой разброс цен",
+  "Very broad search": "Очень широкий поиск",
+  "Too few sellers": "Слишком мало продавцов",
+  "With fewer than 5 sellers, a price would be a guess.": "Если продавцов меньше 5, цена была бы догадкой.",
+  "Prices too far apart": "Слишком большой разброс цен",
+  "No single price stands for these listings: compare them with your item.": "Одной ценой эти предложения не описать: сравните их со своим предметом.",
+  "Can't be compared": "Нельзя сравнить",
+  "Most of these listings ask for currencies whose rate isn't known.": "В большинстве этих предложений указана валюта, курс которой неизвестен.",
+  "{n} listings match the ticked lines, so your item may be worth more. Tick more lines for a more accurate price.": "Отмеченным строкам соответствует предложений: {n}. Возможно, ваш предмет стоит дороже. Отметьте больше строк, чтобы уточнить цену.",
+  "Price check: simple view": "Проверка цены: простой вид",
+  "A shorter price check: one suggested price, the prices it comes from, a few lines to tick and the four cheapest listings with their gear score. The suggested price is the middle one of what the cheapest sellers ask, not what items sold for. When the listings can't give a fair one, it says why instead. Choose Simple or Full under the item's name: your choice is kept.": "Проверка цены покороче: рекомендуемая цена, цены, из которых она получена, несколько строк с отметками и четыре самых дешёвых предложения с оценкой экипировки. Рекомендуемая цена — средняя по порядку среди того, что просят самые дешёвые продавцы, а не цена реальных продаж. Если по предложениям нельзя назвать честную цену, объясняется почему. Выберите «Простой» или «Полный» под названием предмета: выбор сохраняется.",
+  "Simple and Full, under the item's name, change the view at any moment: the search, its prices and your ticks stay, and nothing is sent to the trade site. Your last choice is kept; Options → Price check has it too. A new player starts in Simple; if you used LazyPoe2 before, yours stays Full until you change it.": "Кнопки «Простой» и «Полный» под названием предмета меняют вид в любой момент: поиск, его цены и ваши отметки остаются, а на торговый сайт ничего не отправляется. Последний выбор сохраняется; он есть и в «Настройки → Проверка цены». Новый игрок начинает с простого вида; если вы уже пользовались LazyPoe2, у вас останется полный, пока вы его не смените.",
+  "Simple shows a suggested price: the middle one of the 10 cheapest listings, each seller counted once, currencies compared at poe.ninja's rates. These are asking prices, not sales: the item may sell for less, or not at all.": "Простой вид показывает рекомендуемую цену: среднюю по порядку из 10 самых дешёвых предложений, где каждый продавец учтён один раз, а валюты сравниваются по курсам poe.ninja. Это запрашиваемые цены, а не продажи: предмет может уйти дешевле или не продаться вовсе.",
+  "There is no suggested price with fewer than 5 sellers, prices too far apart, or currencies whose rate isn't known. The listings stay under it: compare them with yours.": "Рекомендуемой цены нет, если продавцов меньше 5, разброс цен слишком велик или курс валюты неизвестен. Предложения остаются ниже: сравните их со своим предметом.",
+  "Very broad search, beside the price of a rare or magic item, means that more than 200 listings match, not that their prices are far apart. The cheapest ones may have little in common with your item, which may be worth more: tick more lines for a more accurate price.": "«Очень широкий поиск» рядом с ценой редкого или магического предмета означает, что подошло больше 200 предложений, а не что у них большой разброс цен. У самых дешёвых может быть мало общего с вашим предметом, и он может стоить дороже: отметьте больше строк, чтобы уточнить цену.",
+  "In Simple, a line says which filters count in the search without being shown there. Currency shows poe.ninja's price first, and asks for the trade site's sellers only when you press Show the sellers.": "В простом виде отдельная строка говорит, какие фильтры учтены в поиске, но здесь не показаны. Для валюты сначала показана цена poe.ninja, а продавцы с торгового сайта запрашиваются только по кнопке «Показать продавцов».",
+  "The words of this item's language couldn't be loaded. Please try again.": "Не удалось загрузить слова языка этого предмета. Попробуйте ещё раз.",
+  "{language} couldn't be loaded.": "Не удалось загрузить язык: {language}.",
+  "Try again": "Повторить",
+  "First setup": "Первая настройка",
+  "Language, main shortcuts and the price check's default view, on one screen. Your settings stay as they are until you change one.": "Язык, основные горячие клавиши и вид проверки цены по умолчанию — на одном экране. Ваши настройки не меняются, пока вы сами их не измените.",
+  "Open the setup": "Открыть первую настройку",
+  "Once, when LazyPoe2 first opens: your language, the main shortcuts, and which price check opens by default, Simple or Full. Each choice is saved at once and you can skip at any time. Open it again at the top of the options.": "Один раз, когда LazyPoe2 открывается впервые: ваш язык, основные горячие клавиши и вид проверки цены по умолчанию, простой или полный. Каждый выбор сохраняется сразу, пропустить можно в любой момент. Открыть снова можно вверху настроек.",
+  "For a new player, four short steps: language, shortcuts, price check, then how to try it. Next and Back move between them.": "Для нового игрока — четыре коротких шага: язык, горячие клавиши, проверка цены и как всё это попробовать. Между ними переходят кнопками «Далее» и «Назад».",
+  "If you already used LazyPoe2, one screen shows your settings as they are: Keep these settings closes it without changing anything, Change opens one of them, Go step by step goes through them all.": "Если вы уже пользовались LazyPoe2, один экран показывает ваши настройки как есть: «Оставить эти настройки» закрывает его, ничего не меняя, «Изменить» открывает одну из них, «Пройти по шагам» — все по очереди.",
+  "Each choice is saved as you make it. Skip setup, or the window's cross, ends it: it doesn't open by itself again. Open the setup, at the top of the options, brings it back.": "Каждый выбор сохраняется сразу. «Пропустить» или крестик окна завершает настройку: сама она больше не откроется. Вернуть её можно кнопкой «Открыть первую настройку» вверху настроек.",
+  "It never opens over the game: if the game runs, it waits until you close it or open LazyPoe2 yourself. When you go back to the game half way, it waits where you were. What's new comes after it.": "Она никогда не открывается поверх игры: если игра запущена, она ждёт, пока вы её закроете или сами откроете LazyPoe2. Если вы вернётесь в игру на полпути, она подождёт на том же месте. «Что нового» показывается после неё.",
+  "Try it": "Попробуйте",
+  "Welcome to LazyPoe2": "Добро пожаловать в LazyPoe2",
+  "Three quick choices, already filled in. You can skip at any time.": "Три быстрых выбора, уже заполненных. Пропустить можно в любой момент.",
+  "Language of LazyPoe2": "Язык LazyPoe2",
+  "translated by AI": "переведено ИИ",
+  "Your game can be in any of these languages: items are read whatever you choose here.": "Игра может быть на любом из этих языков: предметы читаются, что бы вы здесь ни выбрали.",
+  "What sellers ask for an item like yours.": "Сколько просят за похожий предмет.",
+  "Its modifiers, and how good each one is.": "Его свойства и их качество.",
+  "Opens the item's search in your browser.": "Открывает поиск предмета в вашем браузере.",
+  "Closes what LazyPoe2 shows over the game.": "Закрывает окна LazyPoe2 поверх игры.",
+  "Your shortcuts": "Ваши горячие клавиши",
+  "In game, put the mouse on an item, then press one of these. To change one, click its key, then press the new key or mouse button.": "В игре наведите курсор на предмет и нажмите одну из этих клавиш. Чтобы сменить клавишу, щёлкните по ней и нажмите новую клавишу или кнопку мыши.",
+  "Another overlay running? Use keys it doesn't use. Every shortcut is in Options → Shortcuts.": "Запущен другой оверлей? Выберите клавиши, которые он не использует. Все сочетания — в «Настройки → Горячие клавиши».",
+  "One suggested price and the cheapest listings.": "Одна рекомендуемая цена и самые дешёвые предложения.",
+  "Every filter and option, and the listings beside them.": "Все фильтры и параметры, а рядом — предложения.",
+  "Price check: which view opens by default?": "Проверка цены: какой вид открывать по умолчанию?",
+  "Price check: view opened by default": "Проверка цены: вид по умолчанию",
+  "Change it at any time with the Simple and Full buttons at the top of the price check, or in Options → Price check.": "Его можно сменить в любой момент кнопками «Простой» и «Полный» вверху окна проверки цены или в «Настройки → Проверка цены».",
+  "Press {price} to see its price, or {mod} to see its modifiers.": "Нажмите {price}, чтобы узнать его цену, или {mod}, чтобы увидеть его свойства.",
+  "Press {price} to see its price.": "Нажмите {price}, чтобы узнать его цену.",
+  "Press {mod} to see its modifiers.": "Нажмите {mod}, чтобы увидеть его свойства.",
+  "Move the mouse away to close the overlay. Hold {keep} to keep it open.": "Отведите курсор, чтобы закрыть оверлей. Удерживайте {keep}, чтобы он остался открытым.",
+  "Move the mouse away to close the overlay.": "Отведите курсор, чтобы закрыть оверлей.",
+  "Ready. Try it now": "Готово. Попробуйте прямо сейчас",
+  "Go back to the game and put the mouse on an item, in your inventory or your stash.": "Вернитесь в игру и наведите курсор на предмет в инвентаре или тайнике.",
+  "Where is LazyPoe2?": "Где находится LazyPoe2?",
+  "In the tray, near the Windows clock. Click its icon to open this window.": "В области уведомлений, рядом с часами Windows. Щёлкните по значку, чтобы открыть это окно.",
+  "Your settings, at a glance": "Ваши настройки одним взглядом",
+  "These are your settings now. One click keeps them all.": "Это ваши текущие настройки. Один щелчок — и все они сохранятся как есть.",
+  "Go step by step": "Пройти по шагам",
+  "Keep these settings": "Оставить эти настройки",
+  "Skip setup": "Пропустить",
+  "Back to your settings": "К вашим настройкам",
+  "Next": "Далее",
+  "Finish": "Готово",
 };

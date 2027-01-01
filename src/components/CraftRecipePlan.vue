@@ -6,7 +6,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import AppIcon from "./AppIcon.vue";
 import CraftAdvice from "./CraftAdvice.vue";
 import { modData } from "../mod-data";
-import { itemModText, t } from "../i18n";
+import { t } from "../i18n";
+import { itemModText } from "../i18n-game";
 import { anyModText, firstChoice, goalRules, slotProblem, tierProblem, wantedFamily, type Said, type SlotProblem, type WantedMod } from "../item/craft-method-goal";
 import {
   acceptedMod, defaultGoal, keepRecipe, RECIPE_CREDIT, RECIPE_IDS, recipeBlocked, recipeFamilies, recipeFor, recipeOf, recipeProblems, RECIPES, recipeWarnings,

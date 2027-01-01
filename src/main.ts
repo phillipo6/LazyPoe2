@@ -2,6 +2,8 @@ import { createApp } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import App from "./App.vue";
 import { applyStartupTheme } from "./theme";
+import { applyStartupLanguage } from "./i18n";
+import { getSettings } from "./settings";
 
 // Before anything renders: the theme last saved, then App.vue applies the settings once loaded.
 applyStartupTheme();
@@ -35,4 +37,6 @@ window.addEventListener("unhandledrejection", (event) => {
 window.addEventListener("securitypolicyviolation", (event) => {
   invoke("log_message", { message: `Blocked by the CSP (${event.effectiveDirective}): ${event.blockedURI.split("?")[0]}` }).catch(() => {});
 });
-app.mount("#app");
+// Screen notes may not read the settings: theirs comes with the note.
+const isNote = new URLSearchParams(window.location.search).get("view") === "note";
+applyStartupLanguage(async () => (isNote ? undefined : (await getSettings()).language)).finally(() => app.mount("#app"));

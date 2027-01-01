@@ -1,20 +1,28 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from "vue";
+import { defineAsyncComponent, onMounted, onUnmounted } from "vue";
 import { followSettingsTheme, followStoredTheme } from "./theme-sync";
+import { languageReady } from "./i18n";
 import "./fonts.css";
 import "./theme.css";
 import "./glass.css";
 import "./slate.css";
 import "./stained-slate.css";
 import AppTooltip from "./components/AppTooltip.vue";
-import NoteView from "./views/NoteView.vue";
-import MainView from "./views/MainView.vue";
-import OverlayView from "./views/OverlayView.vue";
-import LabelsView from "./views/LabelsView.vue";
 
 // The overlay window loads index.html?view=overlay, the price labels index.html?view=labels.
 const view = new URLSearchParams(window.location.search).get("view");
-const isOverlay = view === "overlay";
+// Each window loads the code and the data of its own view only.
+const load =
+  view === "note" ? () => import("./views/NoteView.vue")
+  : view === "labels" ? () => import("./views/LabelsView.vue")
+  : view === "overlay" ? () => import("./views/OverlayView.vue")
+  : () => import("./views/MainView.vue");
+// Shown with the game's own names in its language, which its code asks for (mod-data.ts).
+const View = defineAsyncComponent(async () => {
+  const { default: shown } = await load();
+  await languageReady();
+  return shown;
+});
 
 // Screen notes may not read the settings nor listen to app events (capabilities/notes.json).
 let releaseTheme: (() => void) | undefined;
@@ -27,9 +35,6 @@ onUnmounted(() => { disposed = true; releaseTheme?.(); });
 </script>
 
 <template>
-  <NoteView v-if="view === 'note'" />
-  <LabelsView v-else-if="view === 'labels'" />
-  <OverlayView v-else-if="isOverlay" />
-  <MainView v-else />
+  <View />
   <AppTooltip />
 </template>

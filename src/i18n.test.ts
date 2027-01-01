@@ -1,5 +1,8 @@
+import "./every-language";
 import { describe, expect, it, vi } from "vitest";
-import { applyLanguage, itemModText, language, modText, t, gameName, tradeTexts } from "./i18n";
+import { applyLanguage, language, t } from "./i18n";
+import { PENDING_TRANSLATION } from "./i18n-pending";
+import { itemModText, modText, gameName, tradeTexts } from "./i18n-game";
 
 describe("French interface", () => {
   it("translates fixed texts, templates and texts built in code", () => {
@@ -148,4 +151,19 @@ describe("possible mods of an item", () => {
     expect(itemModText(english, "fr")).not.toBe(english);
     expect(itemModText(english, "fr")).toMatch(/Intelligence/);
   });
+});
+
+it("a text not translated yet stays whole in English, in every language", () => {
+  for (const code of ["fr", "es", "ru", "ko", "zh-Hant"] as const) {
+    language.value = code;
+    for (const text of PENDING_TRANSLATION) expect(t(text), code).toBe(text);
+  }
+  language.value = "en";
+});
+
+it("a range of prices is translated, without taking other texts with \"to\"", () => {
+  language.value = "fr";
+  expect(t("{low} to {high}", { low: 4, high: "7 Divine" })).toBe("4 à 7 Divine");
+  expect(t("Something going to nowhere.")).toBe("Something going to nowhere.");
+  language.value = "en";
 });

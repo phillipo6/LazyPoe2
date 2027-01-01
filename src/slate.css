@@ -59,7 +59,7 @@
   .panel[style*="--frame"] { outline-width: 2px; }
   .dialog { border-color: transparent; }
   .container { background: var(--page); box-shadow: var(--carved); }
-  .window-notice { background: var(--deep); box-shadow: var(--carved); }
+  :is(.window-notice, .setup-foot) { background: var(--deep); box-shadow: var(--carved); }
   /* Not the overlay: never see-through. */
   .dialog { --slab-glass: var(--slab); }
   .dialog { --bad: #ffbbb2; }

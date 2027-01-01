@@ -36,6 +36,8 @@ async function show(column: object = COLUMN) {
     labels: [{ ...label, y: 100, text: "3 ex", best: true }, { ...label, y: 163, text: "See the price", muted: true, gem: { name: "Skyfall", level: 20, league: `L${league}` } }],
   });
   await flush();
+  await vi.dynamicImportSettled(); // What searches a gem comes with the first one.
+  await flush();
 }
 const panel = () => root.all("section", "column")[0]!;
 const panes = () => root.all("div", "pane");

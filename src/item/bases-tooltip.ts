@@ -1,5 +1,6 @@
 // Hover text listing the bases of the same kind as an item's: shared by the item view and the price check.
-import { gameName, short, t } from "../i18n";
+import { short, t } from "../i18n";
+import { gameName } from "../i18n-game";
 import { TOOLTIP_HIGHLIGHT } from "../tooltip";
 import type { ParsedItem } from "./parser";
 import { baseTiers, findBaseName, type BaseProps, type ModData } from "./possible-mods";

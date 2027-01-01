@@ -50,7 +50,7 @@ async function openPinned() {
   app.invoke.mockClear();
   return root;
 }
-const read = (more: object = {}) => emit("screen-read", { lines: [{ text: "Nothing known", x: 0, y: 0, width: 90, height: 20 }], error: null, window: "overlay", auto: false, session: 4, ...more });
+const read = (more: object = {}) => emit("screen-read", { lines: [{ text: "Nothing known", x: 0, y: 0, width: 90, height: 20 }], error: null, window: "overlay", session: 4, ...more });
 beforeAll(() => {
   vi.stubGlobal("document", { activeElement: null, addEventListener: () => {}, removeEventListener: () => {}, documentElement: { style: { setProperty: () => {}, removeProperty: () => {} }, classList: { add: () => {}, remove: () => {}, toggle: () => {} } } });
 });

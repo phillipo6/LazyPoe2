@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetWindowLongPtrW, SetWindowPos, ShowWindow, WindowFromPoint, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
 };
 
-use crate::{ocr, win};
+use crate::win;
 
 pub const LABELS: &str = "labels";
 
@@ -158,9 +158,6 @@ pub struct Label {
     /// Greyed: a reward without a price ("no price").
     #[serde(default)]
     pub muted: bool,
-    /// The note of a list read again by itself: a green "OCR ON" dot shows it's running.
-    #[serde(default)]
-    pub live: bool,
     /// The most expensive line of the list: drawn in the chosen colour.
     #[serde(default)]
     pub best: bool,
@@ -211,15 +208,6 @@ pub struct Column {
     pub note: String,
 }
 
-/// The screen area to read again, in screen pixels.
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-pub struct Area {
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
-}
-
 #[derive(Clone, Serialize)]
 struct LabelsEvent {
     session: u64,
@@ -238,16 +226,27 @@ fn hwnd(window: &WebviewWindow) -> Option<HWND> {
 /// Shows the labels over the game window, the mouse going through them.
 #[tauri::command]
 pub fn show_labels(app: AppHandle, labels: Vec<Label>, names: Vec<String>, column: Option<Column>, session: u64) -> Result<(), String> {
+    let (window, game) = place_window(&app, session)?;
+    let with_buttons = labels.iter().any(|l| l.gem.is_some());
+    let relative = labels.into_iter().map(|l| Label { x: l.x - game.left, y: l.y - game.top, ..l }).collect();
+    let column = column.map(|c| Column { x: c.x - game.left, left: c.left - game.left, ..c });
+    let _ = app.emit_to(LABELS, "labels", LabelsEvent { session, labels: relative, names, column });
+    open(&app, &window, session, with_buttons)
+}
+
+/// The labels' window over the game's, for a read whose page is untouched.
+pub fn place_window(app: &AppHandle, session: u64) -> Result<(WebviewWindow, win::Rect), String> {
     if !may_show(session_current(session), win::is_game_focused(), input_seen()) { return Err("expired screen read".into()); }
     let window = app.get_webview_window(LABELS).ok_or("labels window missing")?;
     let game = win::game_client_rect().ok_or("no game window")?;
     window.set_size(PhysicalSize::new(game.width, game.height)).map_err(|e| e.to_string())?;
     window.set_position(PhysicalPosition::new(game.left, game.top)).map_err(|e| e.to_string())?;
-    let with_buttons = labels.iter().any(|l| l.gem.is_some());
-    let relative = labels.into_iter().map(|l| Label { x: l.x - game.left, y: l.y - game.top, ..l }).collect();
-    let column = column.map(|c| Column { x: c.x - game.left, left: c.left - game.left, ..c });
-    let _ = app.emit_to(LABELS, "labels", LabelsEvent { session, labels: relative, names, column });
-    let hwnd = hwnd(&window).ok_or("no labels window handle")?;
+    Ok((window, game))
+}
+
+/// Shows it, and hides it when it must be.
+pub fn open(app: &AppHandle, window: &WebviewWindow, session: u64, with_buttons: bool) -> Result<(), String> {
+    let hwnd = hwnd(window).ok_or("no labels window handle")?;
     // SAFETY: a live window handle of this app. Click-through (transparent to the mouse) and
     // never activated: the game keeps the focus and every click.
     unsafe {
@@ -263,9 +262,10 @@ pub fn show_labels(app: AppHandle, labels: Vec<Label>, names: Vec<String>, colum
     SHOWN.store(true, Ordering::SeqCst);
     // Cancelled meanwhile: nothing would hide them later.
     if !session_current(session) {
-        hide_labels(app);
+        hide_labels(app.clone());
         return Err("expired screen read".into());
     }
+    let app = app.clone();
     std::thread::spawn(move || {
         let mut hovered = None;
         while session_current(session) {
@@ -319,26 +319,6 @@ fn clear(app: &AppHandle) {
         let _ = app.emit_to(LABELS, "labels", LabelsEvent { session: 0, labels: Vec::new(), names: Vec::new(), column: None });
         crate::debug::line("[labels] hidden");
     }
-}
-
-#[derive(Serialize)]
-pub struct RegionRead {
-    /// The game is in front: when it isn't, nothing is read.
-    focused: bool,
-    lines: Vec<ocr::Line>,
-}
-
-/// Legacy tracking commands cannot capture the screen without a manual key press.
-#[tauri::command]
-pub async fn region_signature(area: Area) -> Result<Vec<u8>, String> {
-    let _ = area;
-    Ok(Vec::new())
-}
-
-#[tauri::command]
-pub async fn read_region(area: Area) -> Result<RegionRead, String> {
-    let _ = area;
-    Ok(RegionRead { focused: false, lines: Vec::new() })
 }
 
 #[cfg(test)]

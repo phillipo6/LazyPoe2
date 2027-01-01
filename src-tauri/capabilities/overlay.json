@@ -67,7 +67,6 @@
     "allow-well-options",
     "allow-show-tooltip-early",
     "allow-show-tooltip-marks",
-    "allow-show-labels",
-    "allow-hide-labels"
+    "allow-show-labels"
   ]
 }

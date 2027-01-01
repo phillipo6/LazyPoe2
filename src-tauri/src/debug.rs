@@ -121,7 +121,7 @@ fn forget_pictures_later() {
 }
 
 /// Replaces the user's profile folder in paths, so the report doesn't carry their Windows name.
-fn anonymize(text: &str) -> String {
+pub fn anonymize(text: &str) -> String {
     match std::env::var("USERPROFILE") {
         Ok(profile) if !profile.is_empty() => text.replace(&profile, "%USERPROFILE%"),
         _ => text.to_string(),

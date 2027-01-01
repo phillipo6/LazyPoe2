@@ -65,7 +65,7 @@ beforeEach(() => {
   prices.leagues = [];
   prices.snapshot = null;
   prices.error = "";
-  settings.value = { language: "en", overlay: { scale: 1, opacity: 1 }, prices: { enabled: false, league: "", units: ["exalted", "divine"] }, trade: {} };
+  settings.value = { language: "en", setupDone: true, overlay: { scale: 1, opacity: 1 }, prices: { enabled: false, league: "", units: ["exalted", "divine"] }, trade: {} };
   const leagues = new Promise((resolve) => { answer = () => resolve(LEAGUES); });
   app.invoke.mockReset();
   app.invoke.mockImplementation(async (command: string) => {

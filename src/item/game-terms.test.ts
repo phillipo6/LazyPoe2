@@ -1,3 +1,4 @@
+import "../every-language";
 import { expect, it } from "vitest";
 import { GAME_TERMS, gameTermParts } from "./game-terms";
 import { language, t } from "../i18n";

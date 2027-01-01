@@ -1,4 +1,5 @@
 // Items copied from a Korean game (what the texts are: fixtures/ko/README.md).
+import "../every-language";
 import { describe, expect, it } from "vitest";
 import ko from "../data/local/ko.json";
 import instilling from "../data/instilling.json";

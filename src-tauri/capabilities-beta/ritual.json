@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ritual-options",
+  "description": "Beta only: the Ritual's prices, chosen in the options.",
+  "windows": ["main"],
+  "permissions": ["allow-ritual-status", "allow-ritual-download", "allow-ritual-cancel", "allow-ritual-turn"]
+}

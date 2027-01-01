@@ -3,6 +3,7 @@ use crate::settings;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -162,7 +163,8 @@ pub fn note_in_front(app: &AppHandle) -> bool {
         .any(|(label, w)| label.starts_with("note-") && w.hwnd().is_ok_and(|h| h.0 as isize == front))
 }
 pub fn unlocked(app: &AppHandle) -> bool {
-    app.get_webview_window("main").is_some_and(|w| {
+    // Another application in front: no need to ask the windows (see overlay::is_focused).
+    crate::win::foreground_is_ours() && app.get_webview_window("main").is_some_and(|w| {
         menu_editable(
             w.is_visible().unwrap_or(false),
             w.is_minimized().unwrap_or(true),
@@ -180,7 +182,10 @@ pub fn read_note(app: AppHandle, window: WebviewWindow) -> Result<serde_json::Va
     if !d.appearance.pinned {
         return Err("hidden".into());
     }
-    fit(&window, &d.appearance)?;
+    if !window.is_visible().unwrap_or(false) {
+        // Once shown, `start` keeps it in place: asked ten times a second, this only reads.
+        fit(&window, &d.appearance)?;
+    }
     if let Ok(p) = window.outer_position() {
         d.appearance.x = p.x as f64;
         d.appearance.y = p.y as f64;
@@ -425,29 +430,36 @@ pub fn lock_all(app: &AppHandle) {
         }
     }
 }
+/// How often a note that didn't change is put back in its place, for a display unplugged or resized.
+const CHECK_PLACE: Duration = Duration::from_millis(500);
+/// Whether a note is to be put in its place now: new or changed, dragged or just dropped, or not checked for a while.
+fn place_due(placed: Option<&(Appearance, Instant)>, wanted: &Appearance, moving: bool, now: Instant) -> bool {
+    moving || placed.is_none_or(|(a, at)| a != wanted || now.duration_since(*at) >= CHECK_PLACE)
+}
 pub fn start(app: AppHandle) {
     std::thread::spawn(move || {
+        let mut placed: HashMap<String, (Appearance, Instant)> = HashMap::new();
         loop {
-            let s = settings::current(&app);
-            let editable = unlocked(&app);
+            let pinned: Vec<(u64, Appearance)> = settings::read(&app, |s| {
+                s.note_details.iter().filter(|d| d.appearance.pinned).map(|d| (d.id, d.appearance.clone())).collect()
+            });
+            // Asked to the windows only for a note on screen: each question wakes the app's main thread.
+            let editable = !pinned.is_empty() && unlocked(&app);
             {
                 // Only a note taken off the screen (hidden or deleted) loses its window.
                 for (label, w) in app.webview_windows() {
                     if let Ok(id) = identity(&label)
-                        && !s.note_details.iter().any(|d| d.id == id && d.appearance.pinned)
+                        && !pinned.iter().any(|(shown, _)| *shown == id)
                     {
                         set_moving(&label, None);
                         forget_lock(&label);
+                        placed.remove(&label);
                         let _ = w.destroy();
                     }
                 }
-                for d in &s.note_details {
-                    if !d.appearance.pinned {
-                        continue;
-                    }
-                    let mut a = d.appearance.clone();
+                for (id, mut a) in pinned {
                     a.normalize();
-                    let label = format!("note-{}", d.id);
+                    let label = format!("note-{id}");
                     let w = if let Some(w) = app.get_webview_window(&label) {
                         w
                     } else {
@@ -476,13 +488,24 @@ pub fn start(app: AppHandle) {
                         w
                     };
                     // Fail closed: never show a window unless native hit testing was configured.
-                    if fit(&w, &a).and_then(|_| lock(&w, editable && unlocked(&app))).is_err() {
+                    let (now, dragged) = (Instant::now(), moving(&label).is_some());
+                    if place_due(placed.get(&label), &a, dragged, now) {
+                        placed.remove(&label);
+                        if fit(&w, &a).is_err() {
+                            let _ = w.hide();
+                            continue;
+                        }
+                        // Dragged: placed once more after it, wherever it was left.
+                        if !dragged {
+                            placed.insert(label, (a, now));
+                        }
+                    }
+                    if lock(&w, editable && unlocked(&app)).is_err() {
                         let _ = w.hide();
-                        continue;
                     }
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+            std::thread::sleep(Duration::from_millis(50));
         }
     });
 }
@@ -496,6 +519,16 @@ mod tests {
         assert!(!menu_editable(true, true, true));
         assert!(!menu_editable(true, false, false));
         assert!(!menu_editable(false, true, false));
+    }
+    #[test]
+    fn a_note_is_placed_again_only_when_something_moved_or_after_a_while() {
+        let (a, now) = (Appearance::default(), Instant::now());
+        let placed = (a.clone(), now);
+        assert!(place_due(None, &a, false, now));
+        assert!(!place_due(Some(&placed), &a, false, now + Duration::from_millis(50)));
+        assert!(place_due(Some(&placed), &a, true, now + Duration::from_millis(50)));
+        assert!(place_due(Some(&placed), &Appearance { width: 400., ..a.clone() }, false, now + Duration::from_millis(50)));
+        assert!(place_due(Some(&placed), &a, false, now + CHECK_PLACE));
     }
     #[test]
     fn window_identity_rejects_malformed_labels() {

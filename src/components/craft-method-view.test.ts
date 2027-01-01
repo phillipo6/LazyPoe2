@@ -1,4 +1,5 @@
 // @vitest-environment view
+import "../every-language";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { type Component } from "vue";
 import AdvancedCrafting from "./AdvancedCrafting.vue";

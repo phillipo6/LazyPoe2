@@ -46,6 +46,13 @@ pub async fn price_overview(league: String, category: String) -> Result<Value, S
     get(url).await
 }
 
+/// The uniques of one kind, with their prices (ritual/mod.rs: beta only).
+#[cfg(debug_assertions)]
+pub async fn unique_overview(league: &str, kind: &str) -> Result<Value, String> {
+    let url = reqwest::Url::parse_with_params(&format!("{API}/economy/stash/current/item/overview"), &[("league", league), ("type", kind)]).map_err(|e| e.to_string())?;
+    get(url).await
+}
+
 /// poe.ninja's name of an item in an address: "orb-of-alchemy".
 fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 100 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')

@@ -58,7 +58,7 @@ function namesByLength(data: ModData): Map<number, Name[]> {
     names.set(flat, (names.get(flat) ?? new Set()).add(base));
   };
   for (const base of Object.keys(data.bases)) add(base, base);
-  for (const texts of [data.fr, data.es, data.ru]) for (const [label, base] of Object.entries(texts?.bases ?? {})) add(label, base);
+  for (const texts of [data.fr, data.es]) for (const [label, base] of Object.entries(texts?.bases ?? {})) add(label, base);
   index = new Map();
   for (const [flat, bases] of names) index.set(flat.length, [...(index.get(flat.length) ?? []), { flat, letters: letterSet(flat), counts: charCounts(flat), bases: [...bases] }]);
   nameIndex.set(data.bases, index);

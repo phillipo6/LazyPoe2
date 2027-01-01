@@ -5,7 +5,8 @@ import { computed, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
 import CraftAdvice from "./CraftAdvice.vue";
 import { modData } from "../mod-data";
-import { itemModText, t } from "../i18n";
+import { t } from "../i18n";
+import { itemModText } from "../i18n-game";
 import { planMethod } from "../item/craft-method";
 import {
   anyModText, firstChoice, GOAL_SLOTS, goalOf, goalProblems, goalRules, goalWarnings, keepGoal, methodBlocked, SLOT_LABELS, slotProblem, tierProblem, wantedFamily,

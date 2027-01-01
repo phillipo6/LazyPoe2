@@ -239,10 +239,6 @@ export interface Settings {
   myGear: Record<string, string>;
   /** Experimental: the screen read shortcut (OCR); off, its key is left to the game. */
   screenRead: boolean;
-  /** Experimental: the screen read again by itself when the page under the price labels changes. */
-  screenReadFollow: boolean;
-  /** Seconds between two reads of that list while its labels are shown. */
-  screenReadInterval: number;
   /** The most expensive line's price label stands out, in this colour ("#rrggbb"). */
   screenReadBest: boolean;
   screenReadBestColor: string;
@@ -265,7 +261,7 @@ export interface Settings {
   travelAccepted: number;
   /** The trade-site login saved for the searches, travel on or off. Changed by travel_sign_in, travel_sign_out and travel_turn_off only. */
   tradeLogin: number;
-  trade: { sameBase: boolean; minPercent: number; saleType: SaleType; tickTierMin: number; tickTier: number; bestTiers: number; listings: number; totals: TotalsMode; uniqueTicks: UniqueTicks; uniqueCorrupted: UniqueCorrupted; waystoneTicks: WaystoneTicks; alwaysTick: AlwaysTick[]; startTicks: StartTicks; account: string; rarityFilter: RarityFilter };
+  trade: { sameBase: boolean; minPercent: number; saleType: SaleType; tickTierMin: number; tickTier: number; bestTiers: number; listings: number; totals: TotalsMode; uniqueTicks: UniqueTicks; uniqueCorrupted: UniqueCorrupted; waystoneTicks: WaystoneTicks; alwaysTick: AlwaysTick[]; startTicks: StartTicks; account: string; rarityFilter: RarityFilter; view: PriceView };
   /** Chat commands (F5 = /hideout): one press sends one command, once. Off until the user turns them on. */
   chatCommands: boolean;
   /** Wealth's "Send /played" button: a chat command too, with its own switch. */
@@ -287,7 +283,14 @@ export interface Settings {
   supporter: { name: string; code: string } | null;
   /** The version whose "What's new" was seen ("" in settings from before it existed). */
   lastSeenVersion: string;
+  /** The first setup (first-setup.ts) is over; it already opened the window by itself; these settings come from a first start. */
+  setupDone: boolean;
+  setupOpened: boolean;
+  newPlayer: boolean;
 }
+
+/** The price check's view: every filter and option, or the price at a glance. */
+export type PriceView = "full" | "simple";
 
 /** The trade site's listing types ("status"): Instant Buyout, Instant Buyout and In Person, In Person… */
 export type SaleType = "securable" | "available" | "onlineleague" | "online" | "any";

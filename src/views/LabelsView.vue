@@ -5,17 +5,21 @@
 // A gem without a quote has a button: labels.rs keeps the click made on it from the game and tells it
 // here (this window never gets the mouse), and that one gem is searched on the trade site.
 // The Runeshape window's prices and the Well of Souls' tiers are in one panel past its edge instead: LabelColumn.vue.
-import { computed, nextTick, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from "vue";
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type ComponentPublicInstance } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { chosenBestColor, getSettings, themeColor, type Settings } from "../settings";
 import { bestOnTheme, chosenColumnColor, columnColors } from "../column-colors";
-import { askGemPrice, gemPrice, worth, type Asked, type GemAsk } from "../item/gem-asking-price";
-import { currencyName } from "../item/listing";
+import type { Asked, GemAsk } from "../item/gem-asking-price";
 import { applyLanguage, language, t } from "../i18n";
 import { PRICE_UNITS, valueLabel } from "../prices";
 import { glassOf } from "../see-through";
 import LabelColumn, { type Column } from "../components/LabelColumn.vue";
+
+// Beta only (src/ritual): a released version has none of it.
+const RitualLayer = import.meta.env.DEV ? defineAsyncComponent(() => import("../ritual/RitualLayer.vue")) : null;
+/** Counts what takes its place: other labels, or none anymore. */
+const replaced = ref(0);
 
 interface Label {
   x: number;
@@ -24,8 +28,6 @@ interface Label {
   text: string;
   /** A reward without a price: greyed. */
   muted?: boolean;
-  /** The note while the list is read again by itself: "OCR ON", green dot. */
-  live?: boolean;
   /** The most expensive line: in the chosen colour. */
   best?: boolean;
   /** The width of the stash cell the price is written in; 0: beside a line. */
@@ -41,8 +43,6 @@ const settings = ref<Settings | null>(null);
 const labels = ref<Label[]>([]);
 const column = ref<Column | null>(null);
 const glass = ref(1);
-/** Hidden while the game isn't in front (the window stays on top of everything). */
-const away = ref(false);
 let enabled = false;
 /** Beside the line read, or along the bottom of its cell, small enough to stay in it. */
 const place = (l: Label) =>
@@ -67,7 +67,6 @@ let unlistenSettings: UnlistenFn | undefined;
 let unlistenPress: UnlistenFn | undefined;
 let unlistenHover: UnlistenFn | undefined;
 const dpr = () => window.devicePixelRatio || 1;
-const reading = ref(false);
 
 /** The read these labels are of (labels.rs). */
 let session = 0;
@@ -76,18 +75,34 @@ const hovered = ref<string | null>(null);
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | undefined;
 
-const amountText = ({ amount, currency }: Asked) => `${Number(amount.toFixed(amount < 1 ? 3 : 2))} ${currencyName(currency)}`;
+/**
+ * What searches a gem's price, with the game data it needs (12 MB): loaded with the first gem without a
+ * quote, not with this window, which mostly writes texts it is given.
+ */
+async function loadAsking() {
+  const { askGemPrice, gemPrice, worth } = await import("../item/gem-asking-price");
+  const { currencyName } = await import("../item/listing");
+  return { askGemPrice, gemPrice, worth, currencyName };
+}
+type Asking = Awaited<ReturnType<typeof loadAsking>>;
+const asking = shallowRef<Asking>();
+let loading: Promise<Asking> | undefined;
+const needAsking = async () => asking.value ?? (loading ??= loadAsking().then((loaded) => (asking.value = loaded)).finally(() => (loading = undefined)));
+
+const amountText = ({ amount, currency }: Asked) => `${Number(amount.toFixed(amount < 1 ? 3 : 2))} ${asking.value!.currencyName(currency)}`;
 /** "asked ≈ 1 Regal (0.02 ex)": in the currency it is asked in, then in the first of the chosen units. */
 function askedText(price: Asked, gem: GemAsk) {
   const units = settings.value?.prices?.units ?? [];
-  const value = worth(price, gem.league);
+  const value = asking.value!.worth(price, gem.league);
   const converted = value !== undefined && PRICE_UNITS.find((u) => units.includes(u.id))?.id !== price.currency ? valueLabel(value, units) : "";
   return t("asked ≈ {price}", { price: amountText(price) + (converted && ` (${converted})`) });
 }
 /** What a gem's label says; `press`: it is a button, a click on it searches. */
 function gemLabel(gem: GemAsk): { text: string; more?: string; press?: boolean; busy?: boolean; asked?: boolean } {
-  const found = gemPrice(gem, settings.value?.trade, now.value);
   const levels = gem.level == null ? [t("all levels")] : [];
+  // A moment without its button, the first time.
+  if (!asking.value) return { text: t("See the price"), more: levels[0] };
+  const found = asking.value.gemPrice(gem, settings.value?.trade, now.value);
   if (!found) return { text: t("See the price"), more: levels[0], press: true };
   switch (found.state) {
     case "searching":
@@ -130,10 +145,11 @@ function press(id: string) {
   const gem = labels.value[Number(id)]?.gem;
   now.value = Date.now();
   // Nothing to ask (already asked, or under way): labels.rs hears that nothing waits.
-  if (gem) void askGemPrice(gem, settings.value?.trade).then(() => (now.value = Date.now())).finally(() => nextTick(placeButtons));
+  if (gem) void asking.value?.askGemPrice(gem, settings.value?.trade).then(() => (now.value = Date.now())).finally(() => nextTick(placeButtons));
 }
 
 function close() {
+  replaced.value++;
   labels.value = [];
   column.value = null;
   invoke("hide_labels").catch(() => {});
@@ -143,7 +159,7 @@ onMounted(async () => {
   document.documentElement.classList.add("labels");
   const applySettings = (s: Settings | null) => {
     settings.value = s;
-    applyLanguage(s?.language);
+    if (s) applyLanguage(s.language);
     enabled = s?.screenRead ?? false;
     if (!enabled) close();
     const own = chosenBestColor(s?.screenReadBestColor);
@@ -157,13 +173,14 @@ onMounted(async () => {
   unlistenHover = await listen<string | null>("label-hover", ({ payload }) => (hovered.value = payload));
   window.addEventListener("resize", placeButtons);
   unlisten = await listen<{ session: number; labels: Label[]; names: string[]; column?: Column | null }>("labels", ({ payload }) => {
+    replaced.value++;
     if (!enabled) return;
     session = payload.session;
     hovered.value = null;
     now.value = Date.now();
-    labels.value = payload.labels.map(label => ({ ...label, live: false }));
+    if (payload.labels.some((l) => l.gem)) void needAsking();
+    labels.value = payload.labels;
     column.value = payload.column ?? null;
-    away.value = false;
     // Also when they read as the last ones: labels.rs forgot those.
     void nextTick(placeButtons);
     void document.fonts?.ready.then(placeButtons);
@@ -180,7 +197,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="layer" :class="{ away }">
+  <div class="layer">
+    <component :is="RitualLayer" v-if="RitualLayer" :glass :colors :replaced />
     <LabelColumn v-if="column" :column :rows="shown" :hovered :keep :glass :colors @placed="placeButtons" />
     <template v-else>
     <span
@@ -192,7 +210,7 @@ onUnmounted(() => {
       :role="gem?.press ? 'button' : undefined"
       :style="{ '--best': bestColor, ...place(l) }"
       ><template v-if="gem">{{ gem.text }}<span v-if="gem.more" class="more"> · {{ gem.more }}</span></template
-      ><template v-else><template v-if="l.live"><span class="dot" :class="{ reading }" aria-hidden="true"></span><b class="on">OCR ON</b> · </template>{{ l.text }}</template></span
+      ><template v-else>{{ l.text }}</template></span
     >
     </template>
   </div>
@@ -204,15 +222,12 @@ html.labels, html.labels body { background: transparent !important; overflow: hi
 
 <style scoped>
 .layer { position: fixed; inset: 0; pointer-events: none; }
-.layer.away { visibility: hidden; }
 .tag { position: absolute; transform: translateY(-50%); padding: 0.1em 0.6em; border-radius: 0.5em; background: var(--raised); border: 1px solid var(--line2); box-shadow: 0 0 0 2px var(--lead-solid); color: var(--text); font-weight: 600; font-size: calc(var(--u) * 1); white-space: nowrap; }
 /* A gem's label: cut at the edge of the screen rather than drawn outside. */
 .tag.gem { overflow: hidden; text-overflow: ellipsis; }
 .tag.press { background: var(--btn); border-color: var(--accent); }
 .tag.press.hover { background: var(--btn-hover); box-shadow: 0 0 0 2px var(--accent); }
 .more { color: var(--muted); font-weight: 400; }
-.dot { display: inline-block; width: 0.55em; height: 0.55em; margin-right: 0.3em; border-radius: 50%; background: var(--good); vertical-align: 0.05em; }
-.on { color: var(--good); }
 /* The best one: its colour, a thick rim and a heavier text. */
 .tag.best { color: var(--best); border: 2px solid var(--best); font-weight: 800; background: var(--lead-solid); }
 .tag.cell { box-sizing: border-box; transform: translateY(-100%); padding: 0.05em 0; border-radius: 0.3em; text-align: center; box-shadow: none; }

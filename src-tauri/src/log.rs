@@ -13,6 +13,8 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 const MAX_SIZE: u64 = 512 * 1024;
 
 static PATH: OnceLock<PathBuf> = OnceLock::new();
+/// Whether a log was already there when this run opened it.
+static EARLIER: OnceLock<bool> = OnceLock::new();
 static WRITE: Mutex<()> = Mutex::new(());
 
 fn rotate_if_needed(path: &Path, incoming_bytes: u64, max_size: u64) {
@@ -36,6 +38,8 @@ pub fn init(app: &AppHandle) {
     let Ok(dir) = app.path().app_log_dir() else { return };
     let _ = fs::create_dir_all(&dir);
     let path = dir.join("lazypoe2.log");
+    // One that can't be looked at counts as there.
+    let _ = EARLIER.set([&path, &path.with_file_name("lazypoe2.old.log")].iter().any(|p| !matches!(p.try_exists(), Ok(false))));
     {
         let _guard = WRITE.lock().unwrap_or_else(|e| e.into_inner());
         rotate_if_needed(&path, 0, MAX_SIZE);
@@ -45,6 +49,11 @@ pub fn init(app: &AppHandle) {
 
 pub fn path() -> Option<&'static PathBuf> {
     PATH.get()
+}
+
+/// True when LazyPoe2 was already started on this computer before this run; also when it isn't known.
+pub fn ran_before() -> bool {
+    EARLIER.get().copied().unwrap_or(true)
 }
 
 fn timestamp() -> String {
@@ -60,13 +69,18 @@ pub fn file_time() -> String {
     format!("{:04}{:02}{:02}-{:02}{:02}{:02}-{:03}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds)
 }
 
+/// What is written: an error from Windows or from the updater can hold a path, so the user's Windows name.
+fn entry(message: &str) -> String {
+    format!("{} {}", timestamp(), crate::debug::anonymize(message))
+}
+
 /// Appends a line to the log (and to the console in development), rotating under lock past MAX_SIZE.
 pub fn line(message: impl AsRef<str>) {
     let message = message.as_ref();
     #[cfg(debug_assertions)]
     eprintln!("{message}");
     let Some(path) = PATH.get() else { return };
-    let entry = format!("{} {message}", timestamp());
+    let entry = entry(message);
     let _guard = WRITE.lock().unwrap_or_else(|e| e.into_inner());
     append_line(path, &entry, MAX_SIZE);
 }
@@ -87,6 +101,13 @@ pub fn log_message(message: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_in_an_error_never_shows_the_windows_name() {
+        let profile = std::env::var("USERPROFILE").unwrap();
+        let line = entry(&format!("[ui] Update install failed: can't write {profile}\\AppData\\Local\\Temp\\setup.exe"));
+        assert!(line.ends_with(r"can't write %USERPROFILE%\AppData\Local\Temp\setup.exe"), "{line}");
+    }
 
     #[test]
     fn runtime_log_rotates_and_stays_bounded() {

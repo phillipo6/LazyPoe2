@@ -10,6 +10,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ParsedItem } from "../item/parser";
 import { exchangeOffers, exchangeQuery, exchangeRates, exchangeUrl, sortOffers, type Offer } from "../item/market";
 import ExchangeOffers from "./ExchangeOffers.vue";
+import PriceViewSwitch from "./PriceViewSwitch.vue";
+import type { PriceView } from "../settings";
 import NinjaPrice from "./NinjaPrice.vue";
 import PairRates from "./PairRates.vue";
 import { errorText } from "../item/listing";
@@ -29,8 +31,12 @@ const props = defineProps<{
   /** Show the exchange's sellers (Alt + F, or the magnifier). */
   sellers: boolean;
   options?: Partial<TradeOptions>;
+  /** The price check's simple view: poe.ninja's price, and the sellers only when asked for. */
+  simple?: boolean;
 }>();
 const emit = defineEmits<{ layout: [];
+  /** Simple or Full chosen. */
+  view: [view: PriceView];
   /** Advanced Trading, on its bulk exchange. */
   advanced: [] }>();
 const layout = () => nextTick(() => emit("layout"));
@@ -78,16 +84,17 @@ async function loadSellers() {
   }
 }
 
-// Sellers asked for: searched once per item (one request).
+// Sellers asked for: searched once per item (one request). Not by the simple view, nor by leaving it: a button
+// asks for them. Each source on its own: another setting saved changes none of them, and searches nothing.
 watch(
-  () => [props.sellers, props.name, props.league, props.item, props.options?.saleType] as const,
+  [() => props.sellers, () => props.name, () => props.league, () => props.item, () => props.options?.saleType] as const,
   ([sellers]) => {
     sellerGeneration++;
     loading.value = false;
     received.value = null;
     total.value = 0;
     error.value = "";
-    if (sellers) loadSellers();
+    if (sellers && !props.simple) loadSellers();
     layout();
   },
   { immediate: true },
@@ -103,24 +110,26 @@ onMounted(layout);
         {{ item.itemClassLabel ?? item.itemClass }}<span v-if="item.stackSize"> · {{ t("Stack of {n}", { n: item.stackSize }) }}</span>
       </p>
     </header>
+    <PriceViewSwitch v-if="sellers" :simple="!!simple" @view="(v) => emit('view', v)" />
 
-    <NinjaPrice :name="name" :units="units" :league="league" :stack="item.stackSize" @layout="layout" />
+    <NinjaPrice :simple="simple" :name="name" :units="units" :league="league" :stack="item.stackSize" @layout="layout" />
 
-    <PairRates v-if="one" :name="name" :stack="item.stackSize" @layout="layout" />
+    <PairRates v-if="one && !simple" :name="name" :stack="item.stackSize" @layout="layout" />
 
-    <section v-if="sellers" class="prices">
+    <section v-if="sellers && (error || loading || offers)" class="prices">
       <TradeError v-if="error" :key="error" :error="error" @site="exchange && openUrl(exchange)" />
       <p v-if="loading" class="total">{{ t("Searching…") }}</p>
       <template v-else-if="offers">
         <p class="total">{{ t("{n} sellers on the exchange", { n: total.toLocaleString() }) }}</p>
-        <ExchangeOffers v-if="offers.length" :offers="offers" @layout="layout" @error="(text) => (error = text)" />
+        <ExchangeOffers v-if="offers.length" :offers="simple ? offers.slice(0, 4) : offers" @layout="layout" @error="(text) => (error = text)" />
       </template>
     </section>
 
     <div class="actions">
-      <button v-if="sellers && offers && !loading" @click="loadSellers">{{ t("Search again") }}</button>
-      <button :title="t('Every option of the bulk exchange')" @click="emit('advanced')">{{ t("Advanced Trading") }}</button>
-      <button v-if="exchange" @click="openUrl(exchange)">{{ t("Exchange on the trade site") }} <AppIcon name="external-link" /></button>
+      <button v-if="sellers && !offers && !loading && (!simple || !one)" :title="t('One search on the trade site\'s exchange.')" @click="loadSellers">{{ t("Show the sellers") }}</button>
+      <button v-if="!simple && sellers && offers && !loading" @click="loadSellers">{{ t("Search again") }}</button>
+      <button v-if="!simple" :title="t('Every option of the bulk exchange')" @click="emit('advanced')">{{ t("Advanced Trading") }}</button>
+      <button v-if="exchange" :class="{ primary: simple }" @click="openUrl(exchange)">{{ t("Exchange on the trade site") }} <AppIcon name="external-link" /></button>
     </div>
   </section>
 </template>
@@ -133,6 +142,7 @@ p { margin: 0; }
 .meta { color: var(--text); font-size: calc(var(--u) * 0.87); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.25em; }
 .actions button { padding: 0.5em 0.9em; }
+.actions .primary { flex: 1; font-size: calc(var(--u) * 1.03); }
 .prices { display: flex; flex-direction: column; gap: 0.2em; }
 .prices .total { padding: 0.2em 0.9em 0; font-weight: 700; font-size: calc(var(--u) * 0.97); }
 </style>
