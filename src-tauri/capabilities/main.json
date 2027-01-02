@@ -12,6 +12,7 @@
     "allow-played-answers",
     "allow-tooltip-readable",
     "allow-send-played",
+    "allow-copy-stash-search",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:event:allow-emit",

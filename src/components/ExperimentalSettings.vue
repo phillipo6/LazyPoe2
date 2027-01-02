@@ -7,8 +7,8 @@ import { chosenColumnColor } from "../column-colors";
 import { t } from "../i18n";
 import UnreadGameNote from "./UnreadGameNote.vue";
 
-// Beta only (src/ritual): a released version has none of it.
-const RitualSettings = import.meta.env.DEV ? defineAsyncComponent(() => import("../ritual/RitualSettings.vue")) : null;
+/** The Ritual's prices (src/ritual), loaded with the options alone. */
+const RitualSettings = defineAsyncComponent(() => import("../ritual/RitualSettings.vue"));
 
 const settings = ref<Settings | null>(null);
 
@@ -104,7 +104,7 @@ onUnmounted(() => unlisten?.());
       <p class="help">{{ t("Of the column beside the Runeshape window, and of the tiers' at the Well of Souls. It is as see-through as the overlay. Without a colour of your own, it is your theme's.") }}</p>
       <p class="help">{{ t("The column of prices: from an idea and code by Crystilac.") }}</p>
     </div>
-    <component :is="RitualSettings" v-if="RitualSettings" :settings />
+    <RitualSettings :settings />
   </section>
 </template>
 

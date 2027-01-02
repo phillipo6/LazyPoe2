@@ -7,7 +7,7 @@ import russian from "./item/fixtures/ru/pairs/rare-crossbow.ru.txt?raw";
 import korean from "./item/fixtures/ko/pairs/rare-crossbow.ko.txt?raw";
 import chinese from "./item/fixtures/zh-Hant/pairs/rare-crossbow.zh-Hant.txt?raw";
 import type { LateLanguage } from "./item/local-data";
-import { createViewApp, ViewNode } from "./components/view-nodes";
+import { createViewApp, overlayReady, ViewNode } from "./components/view-nodes";
 
 const app = vi.hoisted(() => {
   const nothing = () => {};
@@ -31,14 +31,14 @@ vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "ov
 vi.mock("@tauri-apps/api/webviewWindow", () => ({ getCurrentWebviewWindow: () => ({ label: "overlay" }) }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 vi.mock("./hidden-beneath", () => ({ useHiddenBeneath: () => {} }));
-/** What holds a language's file, what makes it fail, and what takes it as not read yet. */
-const file = vi.hoisted(() => ({ wait: Promise.resolve() as Promise<void>, broken: false, unread: false }));
+/** What holds a language's file, what makes it fail, what takes it as not read yet, and the reads asked for. */
+const file = vi.hoisted(() => ({ wait: Promise.resolve() as Promise<void>, broken: false, unread: false, reads: [] as Promise<unknown>[] }));
 vi.mock("./item/local-data", async (original) => {
   const real = await original<typeof import("./item/local-data")>();
-  const late = async (read: () => Promise<unknown>) => {
-    await file.wait;
-    if (file.broken) throw real.NOT_LOADED;
-    return read();
+  const late = (read: () => Promise<unknown>) => {
+    const done = file.wait.then(() => { if (file.broken) throw real.NOT_LOADED; return read(); });
+    file.reads.push(done);
+    return done;
   };
   return { ...real, canRead: (text: string) => !file.unread && real.canRead(text), loadLanguage: (l: LateLanguage) => late(() => real.loadLanguage(l)), loadLanguages: (l: LateLanguage[]) => late(() => real.loadLanguages(l)) };
 });
@@ -54,7 +54,7 @@ const copy = (text: string, more: object = {}) => emit("item-copy", { status: "c
 function hold(): () => Promise<void> {
   let release = () => {};
   file.wait = new Promise((r) => (release = r));
-  return async () => { release(); await vi.waitFor(() => new Promise((r) => setTimeout(r, 150))); await flush(); };
+  return async () => { release(); await Promise.allSettled(file.reads); await flush(); };
 }
 beforeAll(() => {
   vi.stubGlobal("document", { activeElement: null, addEventListener: () => {}, removeEventListener: () => {}, documentElement: { style: { setProperty: () => {}, removeProperty: () => {} }, classList: { add: () => {}, remove: () => {}, toggle: () => {} } } });
@@ -62,7 +62,7 @@ beforeAll(() => {
 beforeEach(async () => {
   close();
   app.listeners.clear();
-  Object.assign(file, { wait: Promise.resolve(), broken: false, unread: false });
+  Object.assign(file, { wait: Promise.resolve(), broken: false, unread: false, reads: [] });
   app.invoke.mockReset();
   app.invoke.mockImplementation(async (command: string) => {
     if (command === "price_leagues") return new Promise(() => {});
@@ -76,8 +76,9 @@ beforeEach(async () => {
   mounted.config.errorHandler = (e) => { throw e; };
   mounted.mount(root);
   close = () => mounted.unmount();
+  await overlayReady(app.invoke);
   await flush();
-});
+}, 30_000);
 afterAll(() => { close(); vi.unstubAllGlobals(); });
 
 // In this order: each file is read once for the whole test.

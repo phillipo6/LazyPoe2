@@ -1,43 +1,28 @@
 <script setup lang="ts">
-// BETA ONLY: the Ritual's prices over the game, in the labels' window (LabelsView.vue): a thin band at the bottom of
+// The Ritual's prices over the game, in the labels' window (LabelsView.vue): a thin band at the bottom of
 // each reward, and a small column past the window. The mouse goes through all of it. It leaves as every label does
 // (labels.rs), and hides while the mouse is on a reward: the game writes about it there.
-import { onMounted, onUnmounted, ref, watch } from "vue";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { Layer } from "./ritual";
+import { computed, onUnmounted, watch } from "vue";
+import { t } from "../i18n";
+import type { Layer, RitualShown } from "./ritual";
+import { say } from "./words";
 
-const props = defineProps<{ glass: number; colors: Record<string, string>; /** Changes when it must go: hidden, or other labels. */ replaced: number }>();
-const layer = ref<Layer | null>(null);
-const origin = ref({ left: 0, top: 0 });
-const away = ref(false);
+const props = defineProps<{ shown: RitualShown | null; away: boolean; glass: number; colors: Record<string, string> }>();
+const layer = computed(() => props.shown?.layer);
 const dpr = () => window.devicePixelRatio || 1;
-const TITLE = { price: "Price", tag: "Experimental", best: "Best known price" };
 
-const across = (x: number) => (x - origin.value.left) / dpr();
-const down = (y: number) => (y - origin.value.top) / dpr();
+const across = (x: number) => (x - props.shown!.left) / dpr();
+const down = (y: number) => (y - props.shown!.top) / dpr();
 const box = (b: Layer["bands"][number]) => ({ left: `${across(b.x)}px`, top: `${down(b.y)}px`, width: `${b.width / dpr()}px`, height: `${b.height / dpr()}px`, fontSize: `${(layer.value!.cell * 0.2) / dpr()}px` });
 const place = (l: Layer) => ({ left: `${across(l.x)}px`, top: `${down(l.top)}px`, maxHeight: `${window.innerHeight - Math.max(0, down(l.top)) - 4}px`, fontSize: `${(l.cell * 0.225) / dpr()}px` });
 
 /** As see-through as the overlay, as the other columns (LabelsView.vue). */
+const clear = () => document.documentElement.style.removeProperty("--glass");
 watch([layer, () => props.glass], () => {
-  const { style } = document.documentElement;
-  if (layer.value) style.setProperty("--glass", String(props.glass));
-  else style.removeProperty("--glass");
-}, { flush: "sync" });
-watch(() => props.replaced, () => (layer.value = null), { flush: "sync" });
-
-const unlisten: UnlistenFn[] = [];
-onMounted(async () => {
-  unlisten.push(
-    await listen<{ session: number; left: number; top: number; layer: Layer }>("ritual", ({ payload }) => {
-      origin.value = payload;
-      away.value = false;
-      layer.value = payload.layer;
-    }),
-    await listen<boolean>("ritual-hover", ({ payload }) => (away.value = payload)),
-  );
-});
-onUnmounted(() => unlisten.forEach((stop) => stop()));
+  if (layer.value) document.documentElement.style.setProperty("--glass", String(props.glass));
+  else clear();
+}, { immediate: true, flush: "sync" });
+onUnmounted(clear);
 </script>
 
 <template>
@@ -48,11 +33,11 @@ onUnmounted(() => unlisten.forEach((stop) => stop()));
     </div>
     <section class="panel column" :class="{ 'see-through': glass < 1, own: colors.background }" :style="{ ...place(layer), background: colors.background }">
       <header class="item-head">
-        <h2>{{ TITLE.price }} <span class="badge">{{ TITLE.tag }}</span></h2>
+        <h2>{{ t("Price") }} <span class="badge">{{ t("Experimental") }}</span></h2>
         <p>{{ layer.note }}</p>
       </header>
       <div v-if="layer.line" class="pane">{{ layer.line }}</div>
-      <div v-if="layer.best" class="pane best"><span aria-hidden="true">★</span><span class="price"><b>{{ layer.best.text }}</b><small>{{ TITLE.best }}</small><small>{{ layer.best.name }}</small></span></div>
+      <div v-if="layer.best" class="pane best"><span aria-hidden="true">★</span><span class="price"><b>{{ layer.best.text }}</b><small>{{ say("best") }}</small><small>{{ layer.best.name }}</small></span></div>
       <div v-for="c in layer.cases" :key="c.number" class="pane case">
         <i>{{ c.number }}</i>
         <span><b>{{ c.name ?? c.title }}</b><em v-if="c.name">{{ c.title }}</em><small v-if="c.text">{{ c.text }}</small></span>

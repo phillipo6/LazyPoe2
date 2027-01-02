@@ -95,8 +95,8 @@ impl Letters<'_> {
         feet.sort_unstable();
         // Most letters stand on the line: only some digits and the brackets go lower.
         let foot = *feet.get(feet.len() / 2).filter(|_| feet.len() >= 4)?;
-        // What is left of the line under a keyword.
-        strokes.retain(|s| s.1 < foot - 1 && s.3 - s.1 >= 2);
+        // What is left of the line under a keyword. In a small game the "-" of a range can be one pixel high.
+        strokes.retain(|s| s.1 < foot - 1 && (s.3 - s.1 >= 2 || is_dash(*s, foot)));
         strokes.sort_unstable();
         let mut words: Vec<Vec<Ink>> = Vec::new();
         for s in strokes {
@@ -120,7 +120,7 @@ impl Letters<'_> {
         let (width, height) = (ink.2 - ink.0, ink.3 - ink.1);
         let (top, bottom) = ((ink.1 - foot) as f32 / DIGIT, (ink.3 - foot) as f32 / DIGIT);
         if height <= 4 {
-            return if (4..=9).contains(&width) && (-0.65..=-0.3).contains(&top) {
+            return if is_dash(ink, foot) {
                 Some('-')
             } else if width <= 5 && top >= -0.35 && bottom.abs() <= 0.15 {
                 Some('.')
@@ -145,6 +145,11 @@ impl Letters<'_> {
         let text = word.iter().map(|&ink| self.sign(ink, foot)).collect::<Option<String>>()?;
         is_number(&text).then_some(text)
     }
+}
+
+/// As wide as a "-", and at its height above the row the letters stand on.
+fn is_dash(ink: Ink, foot: i32) -> bool {
+    (4..=9).contains(&(ink.2 - ink.0)) && ink.3 - ink.1 <= 4 && (-0.65..=-0.3).contains(&((ink.1 - foot) as f32 / DIGIT))
 }
 
 /// "41", "+41(41-45)%", "31.1(29.1-33)", "-7(-8--6)%".
@@ -229,6 +234,10 @@ mod tests {
 
     /// A line drawn with the kept shapes, its other words as plain blocks: "+41(41-45)% # ####".
     fn line_of(text: &str) -> Image {
+        line_with(text, 2, 7)
+    }
+    /// The same, with a "-" this thick, this far above the foot of the line.
+    fn line_with(text: &str, thick: i32, high: i32) -> Image {
         let (width, height, foot) = (600, 60, 38);
         let mut image = Image { width, height, pixels: [0, 0, 0, 255].repeat((width * height) as usize) };
         let mut dot = |x: i32, y: i32, v: u8| image.pixels[((y * width + x) * 4) as usize..][..3].fill(v);
@@ -238,7 +247,7 @@ mod tests {
             match (c, shape) {
                 (' ', _) => x += 8,
                 ('-', _) => {
-                    (0..12).for_each(|i| dot(x + i % 6, foot - 7 + i / 6, 255));
+                    (0..thick * 6).for_each(|i| dot(x + i % 6, foot - high + i / 6, 255));
                     x += 9;
                 }
                 ('.', _) => {
@@ -265,7 +274,10 @@ mod tests {
         vec![Line { text: text.into(), x: 100, y: 23, width: 200, height: 15 }]
     }
     fn found(drawn: &str, reads: &[&str]) -> Vec<String> {
-        lost(&line_of(drawn), &reads.iter().map(|r| read(r)).collect::<Vec<_>>(), 0).into_iter().map(|l| l.text).collect()
+        found_in(&line_of(drawn), reads)
+    }
+    fn found_in(drawn: &Image, reads: &[&str]) -> Vec<String> {
+        lost(drawn, &reads.iter().map(|r| read(r)).collect::<Vec<_>>(), 0).into_iter().map(|l| l.text).collect()
     }
 
     #[test]
@@ -275,6 +287,23 @@ mod tests {
             assert_eq!(found(&format!("{number} ## #### #####"), &lost_by_all), [format!("{number} TO FIRE RESISTANCE")]);
         }
         assert_eq!(found("#### 29(21-31) ## 44(36-53) ######## ######", &["ADDS TO 44(36-53) PHYSICAL DAMAGE"]), ["ADDS 29(21-31) TO 44(36-53) PHYSICAL DAMAGE"]);
+    }
+
+    /// "14(11-14)% increased Rarity of Items found": one pixel high in a small game, the "-" was taken for dirt.
+    #[test]
+    fn the_thin_dash_of_a_small_game_is_read() {
+        let words = "######### ###### ## ##### #####";
+        let lost_by_all = ["INCREASED RARITY OF ITEMS FOUND"; 4];
+        for number in ["14(11-14)%", "11(11-14)%", "11(11-15)%", "15(11-15)%", "14(14-17)%", "17(14-17)%", "16(15-18)%", "7(6-10)%", "+41(41-45)%", "+74(71-77)%"] {
+            let whole = format!("{number} INCREASED RARITY OF ITEMS FOUND");
+            for thick in [1, 2, 3] {
+                assert_eq!(found_in(&line_with(&format!("{number} {words}"), thick, 7), &lost_by_all), [whole.as_str()], "{thick}");
+            }
+        }
+        // One pixel high too, but not where a "-" is: under the letters' feet or at their top, no range.
+        for high in [1, 3, 14] {
+            assert!(found_in(&line_with(&format!("14(11-14)% {words}"), 1, high), &lost_by_all).is_empty(), "{high}");
+        }
     }
 
     #[test]

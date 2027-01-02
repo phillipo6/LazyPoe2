@@ -2726,6 +2726,58 @@ const FR: Record<string, string> = {
   "Back to your settings": "Retour à vos réglages",
   "Next": "Suivant",
   "Finish": "Terminer",
+  "{value} or more": "{value} ou plus",
+  "{value} or less": "{value} ou moins",
+  "{from} to {to}": "de {from} à {to}",
+  "Careful: a waystone with one of these brick or dangerous lines can still light up.": "Attention : une pierre de passage avec une de ces lignes brick ou dangereuses peut quand même s'illuminer.",
+  "None of your good rules is in the text: waystones without them light up too.": "Aucune de vos règles « bon » n'est dans le texte : les pierres de passage sans elles s'illuminent aussi.",
+  "A waystone that is good only by one of these doesn't light up.": "Une pierre de passage qui n'est bonne que par une de ces règles ne s'illumine pas.",
+  "Then, in the game: click the search box of your stash and press {keys}.": "Ensuite, dans le jeu : cliquez dans la zone de recherche de votre coffre et appuyez sur {keys}.",
+  "Stash search": "Recherche du coffre",
+  "From your map check rules": "D'après vos règles de vérif. de carte",
+  "No rule yet.": "Aucune règle pour l'instant.",
+  "Mark the waystone modifiers you want or refuse in the map check. Their text for the search box of your stash is then written here.": "Marquez dans la vérif. de carte les modificateurs de pierres de passage que vous voulez ou refusez. Leur texte pour la zone de recherche de votre coffre s'écrit alors ici.",
+  "Your marks are on tablets: this text is for waystones only.": "Vos marques portent sur des tablettes : ce texte est pour les pierres de passage seulement.",
+  "Set my rules": "Définir mes règles",
+  "at least one of these": "au moins une de celles-ci",
+  "…and {n} more": "…et {n} de plus",
+  "Every waystone without these lines lights up.": "Toute pierre de passage sans ces lignes s'illumine.",
+  "Your game is in {language}: this only works with the game in English for now.": "Votre jeu est en {language} : cela ne marche qu'avec le jeu en anglais pour l'instant.",
+  "LazyPoe2 isn't sure enough of the other languages' texts: a brick could light up.": "LazyPoe2 n'est pas assez sûr des textes des autres langues : un brick pourrait s'illuminer.",
+  "Tick at least one of them to get a text.": "Cochez-en au moins une pour obtenir un texte.",
+  "No waystone can light up: your rules contradict each other.": "Aucune pierre de passage ne peut s'illuminer : vos règles se contredisent.",
+  "Your dangerous or brick limits refuse every value you marked good.": "Vos limites dangereux ou brick refusent toutes les valeurs que vous avez marquées « bon ».",
+  "Too many rules for the game: 1 was left out.": "Trop de règles pour le jeu : 1 a été laissée de côté.",
+  "Too many rules for the game: {n} were left out.": "Trop de règles pour le jeu : {n} ont été laissées de côté.",
+  "Not in the text: the game's search couldn't recognise them for certain.": "Absentes du texte : la recherche du jeu ne pourrait pas les reconnaître à coup sûr.",
+  "These good values never light up: your own limits refuse them.": "Ces bonnes valeurs ne s'illuminent jamais : vos propres limites les refusent.",
+  "“{rule}” also matches lines almost the same, from older patches ({n}).": "« {rule} » correspond aussi à des lignes presque identiques, de versions plus anciennes du jeu ({n}).",
+  "“{rule}” also matches: {lines}": "« {rule} » correspond aussi à : {lines}",
+  "Text for the stash search": "Texte pour la recherche du coffre",
+  "{n} / {limit} characters": "{n} / {limit} caractères",
+  "Copy the text": "Copier le texte",
+  "Change my rules": "Changer mes règles",
+  "The text couldn't be copied. Please try again.": "Le texte n'a pas pu être copié. Veuillez réessayer.",
+  "LazyPoe2 never types or clicks in the game.": "LazyPoe2 ne tape et ne clique jamais dans le jeu.",
+  "For the game in English.": "Pour le jeu en anglais.",
+  "An unidentified waystone can light up: its modifiers can't be read yet.": "Une pierre de passage non identifiée peut s'illuminer : ses modificateurs ne sont pas encore lisibles.",
+  "Your marks on tablets aren't used: this text is for waystones only.": "Vos marques sur les tablettes ne servent pas : ce texte est pour les pierres de passage seulement.",
+  "Never light up": "Ne s'illuminent jamais",
+  "Light up": "S'illuminent",
+  "Good": "Bon",
+  "From your map check rules, a short text to copy with one button and paste in the search box of your stash: the waystones that suit your build light up. What can't fit is named. For the game in English. The developer tried it in the game, in English, and it seems to work: your feedback is welcome.": "D'après vos règles de vérif. de carte, un texte court à copier avec un bouton et à coller dans la zone de recherche de votre coffre : les pierres de passage qui conviennent à votre build s'illuminent. Ce qui ne tient pas est nommé. Pour le jeu en anglais. Le développeur l'a essayée en jeu, en anglais, et elle semble marcher : vos retours sont les bienvenus.",
+  "Open it from Stash search in the main window, or copy a waystone with {key} and choose its Stash search tab.": "Ouvrez-la avec Recherche du coffre dans la fenêtre principale, ou copiez une pierre de passage avec {key} et choisissez son onglet Recherche du coffre.",
+  "The text refuses your brick and dangerous lines and, if you marked some, asks for at least one of your good ones. Untick a group to leave it out.": "Le texte refuse vos lignes brick et dangereuses et, si vous en avez marqué, demande au moins une de vos bonnes lignes. Décochez un groupe pour le laisser de côté.",
+  "Press Copy the text, click the search box of your stash in the game, then press Ctrl + V. LazyPoe2 never types or clicks in the game.": "Appuyez sur Copier le texte, cliquez dans la zone de recherche de votre coffre dans le jeu, puis appuyez sur Ctrl + V. LazyPoe2 ne tape et ne clique jamais dans le jeu.",
+  "The game takes 250 characters at most. Brick lines go first, then dangerous, then good: each rule that doesn't fit is named above the text.": "Le jeu accepte 250 caractères au plus. Les lignes brick passent d'abord, puis dangereuses, puis bonnes : chaque règle qui ne tient pas est nommée au-dessus du texte.",
+  "For waystones only, with the game in English for now. An unidentified waystone can light up: its modifiers can't be read yet. The developer tried it in the game, in English, and it seems to work: check a few waystones before you trust it, and tell us what you see.": "Pour les pierres de passage seulement, avec le jeu en anglais pour l'instant. Une pierre non identifiée peut s'illuminer : ses modificateurs ne sont pas encore lisibles. Le développeur l'a essayée en jeu, en anglais, et elle semble marcher : vérifiez quelques pierres avant de vous y fier, et dites-nous ce que vous voyez.",
+  "Ritual rewards": "Récompenses du Rituel",
+  "Work in progress, off by default: on the Ritual's Favours window, the screen read key writes the price of the rewards it recognises by their pictures. “?” means that it isn't sure. Those pictures come from GGG's server, only once you press Download: GGG has not approved this, so read the warning first. Turn it on in Options → Experimental. It may not work for you: your feedback is welcome on Discord.": "En cours de développement, désactivé par défaut : sur la fenêtre Favours du Rituel, la touche de lecture d'écran écrit le prix des récompenses qu'elle reconnaît à leur image. « ? » veut dire qu'elle n'est pas sûre. Ces images viennent du serveur de GGG, seulement quand vous appuyez sur Télécharger : GGG ne l'a pas approuvé, lisez donc d'abord l'avertissement. À activer dans Options → Expérimental. Cela peut ne pas marcher chez vous : vos retours sont les bienvenus sur Discord.",
+  "Turn it on in Options → Experimental → Ritual rewards. Nothing is downloaded before you press Download, under a warning to read first. Then open the Ritual's Favours window and press {key}.": "Activez-la dans Options → Expérimental → Récompenses du Rituel. Rien n'est téléchargé avant que vous appuyiez sur Télécharger, sous un avertissement à lire d'abord. Ouvrez ensuite la fenêtre Favours du Rituel et appuyez sur {key}.",
+  "Each reward recognised has its price at its bottom, the best one stands out. “?” means that it isn't sure, and a number that there is something to check: hover that reward in the game and press {mod}. The prices hide while the mouse is on a reward.": "Chaque récompense reconnue a son prix en bas, la meilleure ressort. « ? » veut dire qu'elle n'est pas sûre, et un numéro qu'il y a quelque chose à vérifier : survolez cette récompense dans le jeu et appuyez sur {mod}. Les prix se cachent quand la souris est sur une récompense.",
+  "This is a grey area. It downloads more than a thousand pictures (about 15 MB, 5 MB kept on this PC) that belong to GGG, which has not approved it. GGG's Terms of Use forbid automated access and copying without its written approval, and a use that breaks its rules can lead to sanctions on accounts. You decide.": "C'est une zone grise. Elle télécharge plus de mille images (environ 15 Mo, 5 Mo gardés sur ce PC) qui appartiennent à GGG, qui ne l'a pas approuvé. Les conditions d'utilisation de GGG interdisent les accès automatisés et la copie sans son accord écrit, et un usage contraire à ses règles peut mener à des sanctions sur les comptes. C'est à vous de décider.",
+  "These pictures don't come with LazyPoe2: we don't redistribute them ourselves, and the installer stays small. That doesn't make the download approved. Redownload gets the list and every picture again when the game adds items; turning the option off can delete them.": "Ces images ne sont pas fournies avec LazyPoe2 : nous ne les redistribuons pas nous-mêmes, et l'installeur reste léger. Cela ne rend pas le téléchargement approuvé pour autant. Télécharger à nouveau redemande la liste et toutes les images quand le jeu ajoute des objets ; désactiver l'option permet de les supprimer.",
+  "Work in progress: it may not work for you or may not name every item. It needs the game in English, and was only tried in the game on one screen. Your feedback is welcome on Discord.": "En cours de développement : elle peut ne pas marcher chez vous ou ne pas nommer tous les objets. Le jeu doit être en anglais, et l'essai en jeu n'a porté que sur un seul écran. Vos retours sont les bienvenus sur Discord.",
 };
 
 const DICTIONARIES: Partial<Record<Language, Texts>> = { fr: FR, es: ES };
@@ -2735,10 +2787,10 @@ const DICTIONARIES: Partial<Record<Language, Texts>> = { fr: FR, es: ES };
  * The one with the most fixed text first: "{pay} {currency} for {get}" would take any sentence with "for".
  */
 const fixedLength = (k: string) => k.replace(/\{\w+\}/g, "").length;
-/** Two values around one word: it would take any text with "to". Its values are always passed. */
-const NEVER_MATCHED = "{low} to {high}";
+/** Values around one or two words: they would take any text with "to" or "or more". Their values are always passed. */
+const NEVER_MATCHED = ["{low} to {high}", "{from} to {to}", "{value} or more", "{value} or less"];
 const TEMPLATES = Object.keys(FR)
-  .filter((k) => k.includes("{") && k !== NEVER_MATCHED)
+  .filter((k) => k.includes("{") && !NEVER_MATCHED.includes(k))
   .sort((a, b) => fixedLength(b) - fixedLength(a))
   .map((k) => {
     const names: string[] = [];

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// BETA ONLY: Options > Experimental > Ritual rewards. Nothing is downloaded before the Download button, under what
+// Options > Experimental > Ritual rewards. Nothing is downloaded before the Download button, under what
 // it does and what GGG says about it. The download goes on in LazyPoe2 itself (mod.rs): closing the options changes
 // nothing, and its progress is right when they open again.
 import { computed, onMounted, onUnmounted, ref } from "vue";
@@ -8,7 +8,10 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { resolveLeague } from "../prices";
 import type { Settings } from "../settings";
-import { progressText, setText, TERMS, waitText, WORDS, type Status } from "./ritual";
+import { t } from "../i18n";
+import { DISCORD_URL } from "../links";
+import { progressText, setText, someText, TERMS, waitText, type Status } from "./ritual";
+import { GGG_SAYS, problem, say } from "./words";
 
 const props = defineProps<{ settings: Settings }>();
 const status = ref<Status | null>(null);
@@ -69,50 +72,54 @@ onUnmounted(() => {
       <!-- Ticked by what is true, not by the click: Cancel leaves it as it was. -->
       <input type="checkbox" :checked="status.on" :disabled="busy || running" @click.prevent="toggle" />
       <span>
-        <span class="name">{{ WORDS.name }} <span class="badge">{{ WORDS.badge }}</span></span>
-        <span class="help">{{ WORDS.help }}</span>
-        <span v-if="status.on && !settings.screenRead" class="help">{{ WORDS.needsRead }}</span>
+        <span class="name">{{ say("name") }} <span class="badge">{{ say("badge") }}</span></span>
+        <span class="help">{{ say("help") }}</span>
+        <span class="help">{{ say("unfinished") }}</span>
+        <span v-if="status.on && !settings.screenRead" class="help">{{ say("needsRead") }}</span>
       </span>
     </label>
     <div class="more">
-      <section v-if="asking === 'download' && !running && !stopped" class="ask" role="group" :aria-label="WORDS.before">
-        <p class="name">{{ WORDS.before }}</p>
-        <p>{{ WORDS.what }}</p>
-        <p>{{ WORDS.where }}</p>
-        <p class="position">{{ WORDS.position }}</p>
-        <p>{{ WORDS.notice }} <button type="button" class="link" @click="openUrl(TERMS)">{{ WORDS.terms }}</button></p>
+      <p class="help">{{ say("feedback") }} <button type="button" class="link" @click="openUrl(DISCORD_URL)">{{ t("Discord server") }}</button></p>
+      <section v-if="asking === 'download' && !running && !stopped" class="ask" role="group" :aria-label="say('before')">
+        <p class="name">{{ say("before") }}</p>
+        <p>{{ say("what") }}</p>
+        <p>{{ say("where") }}</p>
+        <p>{{ say("apart") }}</p>
+        <p class="position">{{ say("position", { quote: GGG_SAYS }) }}</p>
+        <p class="position">{{ say("decide") }}</p>
+        <p>{{ t("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.") }} <button type="button" class="link" @click="openUrl(TERMS)">{{ say("terms") }}</button></p>
         <p class="folder help">{{ status.folder }}</p>
         <p class="actions">
-          <button type="button" class="primary" :disabled="busy" @click="download(false)">{{ WORDS.download }}</button>
-          <button type="button" :disabled="busy" @click="asking = null">{{ WORDS.cancel }}</button>
+          <button type="button" class="primary" :disabled="busy" @click="download(false)">{{ say("download") }}</button>
+          <button type="button" :disabled="busy" @click="asking = null">{{ say("cancel") }}</button>
         </p>
       </section>
-      <section v-if="asking === 'off' && !running" class="ask" role="group" :aria-label="WORDS.off">
-        <p class="name">{{ WORDS.off }}</p>
+      <section v-if="asking === 'off' && !running" class="ask" role="group" :aria-label="say('off')">
+        <p class="name">{{ say("off") }}</p>
         <p class="actions">
-          <button type="button" :disabled="busy" @click="turn(false)">{{ WORDS.keep }}</button>
-          <button type="button" :disabled="busy" @click="turn(false, true)">{{ WORDS.erase }}</button>
-          <button type="button" :disabled="busy" @click="asking = null">{{ WORDS.cancel }}</button>
+          <button type="button" :disabled="busy" @click="turn(false)">{{ say("keep") }}</button>
+          <button type="button" :disabled="busy" @click="turn(false, true)">{{ say("erase") }}</button>
+          <button type="button" :disabled="busy" @click="asking = null">{{ say("cancel") }}</button>
         </p>
       </section>
       <template v-if="running && job">
-        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent" :aria-label="WORDS.name"><span :style="{ width: `${percent}%` }"></span></div>
-        <p class="line"><span>{{ progressText(job.progress) }}</span><button type="button" class="small" @click="cancel">{{ WORDS.cancel }}</button></p>
+        <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent" :aria-label="say('name')"><span :style="{ width: `${percent}%` }"></span></div>
+        <p class="line"><span>{{ progressText(job.progress) }}</span><button type="button" class="small" @click="cancel">{{ say("cancel") }}</button></p>
       </template>
       <template v-else-if="job?.error || stopped">
-        <p v-if="job?.error" class="problem" role="alert">{{ job.error }} <template v-if="job.wait">{{ waitText(job.wait) }}</template></p>
+        <p v-if="job?.error" class="problem" role="alert">{{ problem(job.error) }} <template v-if="job.wait">{{ waitText(job.wait) }}</template></p>
         <p class="line">
-          <span v-if="stopped">{{ progressText({ done: stopped[0], total: stopped[1], bytes: 0 }).split(" · ")[0] }}</span>
-          <button type="button" class="small" :disabled="busy || !!job?.wait" @click="download(false)">{{ job?.error ? WORDS.retry : WORDS.resume }}</button>
-          <button type="button" class="small" :disabled="busy" @click="cancel">{{ WORDS.cancel }}</button>
+          <span v-if="stopped">{{ someText(...stopped) }}</span>
+          <button type="button" class="small" :disabled="busy || !!job?.wait" @click="download(false)">{{ say(job?.error ? "retry" : "resume") }}</button>
+          <button type="button" class="small" :disabled="busy" @click="cancel">{{ say("cancel") }}</button>
         </p>
       </template>
-      <p v-else-if="status.on && !status.set" class="line"><span>{{ WORDS.lost }}</span><button type="button" class="small" :disabled="busy" @click="download(false)">{{ WORDS.download }}</button></p>
+      <p v-else-if="status.on && !status.set" class="line"><span>{{ say("lost") }}</span><button type="button" class="small" :disabled="busy" @click="download(false)">{{ say("download") }}</button></p>
       <template v-if="status.set">
-        <p class="line"><span>{{ setText(status.set) }}</span><button v-if="!running && !stopped && !job?.error" type="button" class="small" :disabled="busy" @click="download(true)">{{ WORDS.again }}</button></p>
-        <p v-if="!running && !stopped && !job?.error" class="help">{{ WORDS.againHelp }}</p>
+        <p class="line"><span>{{ setText(status.set) }}</span><button v-if="!running && !stopped && !job?.error" type="button" class="small" :disabled="busy" @click="download(true)">{{ say("again") }}</button></p>
+        <p v-if="!running && !stopped && !job?.error" class="help">{{ say("againHelp") }}</p>
       </template>
-      <p v-if="failed" class="problem" role="alert">{{ failed }}</p>
+      <p v-if="failed" class="problem" role="alert">{{ problem(failed) }}</p>
     </div>
   </div>
 </template>

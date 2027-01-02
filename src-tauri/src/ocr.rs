@@ -315,13 +315,11 @@ fn decode(bytes: &[u8], alpha: BitmapAlphaMode) -> windows::core::Result<Image> 
 }
 
 /// A picture with its transparency, its colours as they are in the file.
-#[cfg(debug_assertions)]
 pub fn load_clear(bytes: &[u8]) -> windows::core::Result<Image> {
     decode(bytes, BitmapAlphaMode::Straight)
 }
 
 /// As a PNG file, with its transparency: `load_clear` gives the same pixels back.
-#[cfg(debug_assertions)]
 pub fn to_clear_png(image: &Image) -> windows::core::Result<Vec<u8>> {
     encode(image, BitmapAlphaMode::Straight)
 }

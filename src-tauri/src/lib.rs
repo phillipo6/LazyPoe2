@@ -20,12 +20,11 @@ mod note_overlay;
 mod numbers;
 mod played;
 mod prices;
-// Beta only: see its first lines.
-#[cfg(debug_assertions)]
 mod ritual;
 mod runeshape;
 mod saved;
 mod settings;
+mod stash_search;
 mod supporter;
 mod trade;
 mod trade_cache;
@@ -219,7 +218,6 @@ struct ScreenReadEvent {
     /// The game's "Runeshape Combinations" window is on screen: its rewards.
     runeshape: Option<runeshape::Table>,
     /// The Ritual's "Favours" window is on screen: its rewards.
-    #[cfg(debug_assertions)]
     ritual: Option<ritual::Favours>,
 }
 
@@ -231,11 +229,6 @@ struct ScreenStashEvent {
     window: String,
     stash: wealth::Stash,
 }
-
-#[cfg(debug_assertions)]
-type Ritual = ritual::Favours;
-#[cfg(not(debug_assertions))]
-type Ritual = ();
 
 /// Screen read: one capture of the game window, read with Windows' OCR, for what can't be
 /// copied (the Well of Souls' options…). Nothing is sent to the game.
@@ -286,7 +279,6 @@ fn screen_read(app: &AppHandle) {
             }
             let lines = ocr::read_both(&image, "en", scale, (game.left, game.top))?;
             let rumours = expedition::rumours(&image, &lines, (game.left, game.top));
-            #[cfg(debug_assertions)]
             if rumours.is_none()
                 && let Some(favours) = ritual::favours(&app, &image, &lines, (game.left, game.top))
             {
@@ -296,27 +288,20 @@ fn screen_read(app: &AppHandle) {
             if rumours.is_none() && runeshape.is_none() {
                 well::keep(session, image, (game.left, game.top));
             }
-            Ok((lines, rumours, runeshape, None::<Ritual>))
+            Ok((lines, rumours, runeshape, None))
         });
         drop(busy);
         let window = overlay::current_label(&app);
         let event = match read {
-            Ok((lines, rumours, runeshape, _ritual)) => {
+            Ok((lines, rumours, runeshape, ritual)) => {
                 // The count only: the text read stays out of the log.
                 log::line(format!("Screen read: {} lines read in {} ms.", lines.len(), start.elapsed().as_millis()));
-                ScreenReadEvent {
-                    session, lines, error: None, window, rumours, runeshape,
-                    #[cfg(debug_assertions)]
-                    ritual: _ritual,
-                }
+                ScreenReadEvent { session, lines, error: None, window, rumours, runeshape, ritual }
             }
             Err(error) => {
                 debug::line(format!("[ocr] failed: {error}"));
                 log::line(format!("Screen read: {error}"));
-                ScreenReadEvent { session, lines: Vec::new(), error: Some(error), window, rumours: None, runeshape: None,
-                    #[cfg(debug_assertions)]
-                    ritual: None,
-                }
+                ScreenReadEvent { session, lines: Vec::new(), error: Some(error), window, rumours: None, runeshape: None, ritual: None }
             }
         };
         if labels::session_current(session) && win::is_game_focused() && settings::current(&app).screen_read {
@@ -398,6 +383,7 @@ pub fn run() {
             tray::back_to_overlay,
             tray::fit_main_window,
             overlay::overlay_keyboard,
+            stash_search::copy_stash_search,
             backup::export_settings,
             backup::import_pick,
             backup::import_apply,
@@ -421,17 +407,11 @@ pub fn run() {
             debug::open_debug_pictures,
             supporter::supporter_status,
             supporter::unlock_supporter,
-            #[cfg(debug_assertions)]
             ritual::ritual_status,
-            #[cfg(debug_assertions)]
             ritual::ritual_download,
-            #[cfg(debug_assertions)]
             ritual::ritual_cancel,
-            #[cfg(debug_assertions)]
             ritual::ritual_turn,
-            #[cfg(debug_assertions)]
             ritual::ritual_quotes,
-            #[cfg(debug_assertions)]
             ritual::show_ritual,
         ])
         .setup(|app| {

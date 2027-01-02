@@ -3,7 +3,7 @@
 // (overlay.rs chooses the window: its own tests).
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import rareGloves from "./item/fixtures/rare-gloves.txt?raw";
-import { click, createViewApp, ViewNode } from "./components/view-nodes";
+import { click, createViewApp, overlayReady, ViewNode } from "./components/view-nodes";
 
 const app = vi.hoisted(() => {
   const nothing = () => {};
@@ -41,6 +41,7 @@ async function openPinned() {
   mounted.config.errorHandler = (e) => { throw e; };
   mounted.mount(root);
   close = () => mounted.unmount();
+  await overlayReady(app.invoke);
   await flush();
   await emit("item-copy", { status: "copied", text: rareGloves, window: "overlay" });
   const all = (node: ViewNode): ViewNode[] => [node, ...node.children.flatMap(all)];

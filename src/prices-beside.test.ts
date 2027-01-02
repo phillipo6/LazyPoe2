@@ -3,7 +3,7 @@
 // keeps both on screen: its own tests), under them otherwise. The overlay's page, its backend played by the test.
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import rareGloves from "./item/fixtures/rare-gloves.txt?raw";
-import { click, createViewApp, ViewNode } from "./components/view-nodes";
+import { click, createViewApp, overlayReady, ViewNode } from "./components/view-nodes";
 
 const app = vi.hoisted(() => {
   vi.stubGlobal("requestAnimationFrame", (f: () => void) => setTimeout(f));
@@ -49,9 +49,10 @@ async function check(trade: "panel" | null = "panel") {
   mounted.config.errorHandler = (e) => { throw e; };
   mounted.mount(root);
   close = () => mounted.unmount();
+  await overlayReady(app.invoke);
   await flush();
   await emit("item-copy", { status: "copied", text: rareGloves, trade, window: "overlay" });
-  // The first view loads its parts: longer on a busy computer.
+  // The first view: longer on a busy computer.
   await vi.waitFor(() => expect(sent("show_overlay").length).toBeGreaterThan(0), 10_000);
   await flush();
   return root;

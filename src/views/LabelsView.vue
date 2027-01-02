@@ -15,11 +15,14 @@ import { applyLanguage, language, t } from "../i18n";
 import { PRICE_UNITS, valueLabel } from "../prices";
 import { glassOf } from "../see-through";
 import LabelColumn, { type Column } from "../components/LabelColumn.vue";
+import type { RitualShown } from "../ritual/ritual";
 
-// Beta only (src/ritual): a released version has none of it.
-const RitualLayer = import.meta.env.DEV ? defineAsyncComponent(() => import("../ritual/RitualLayer.vue")) : null;
-/** Counts what takes its place: other labels, or none anymore. */
-const replaced = ref(0);
+/** The Ritual's prices (src/ritual), loaded with the first ones: never while its option is off. */
+const RitualLayer = defineAsyncComponent(() => import("../ritual/RitualLayer.vue"));
+const ritual = shallowRef<RitualShown | null>(null);
+const ritualUsed = ref(false);
+/** The mouse is on a reward: the game writes about it there. */
+const ritualAway = ref(false);
 
 interface Label {
   x: number;
@@ -66,6 +69,8 @@ let unlisten: UnlistenFn | undefined;
 let unlistenSettings: UnlistenFn | undefined;
 let unlistenPress: UnlistenFn | undefined;
 let unlistenHover: UnlistenFn | undefined;
+let unlistenRitual: UnlistenFn | undefined;
+let unlistenRitualHover: UnlistenFn | undefined;
 const dpr = () => window.devicePixelRatio || 1;
 
 /** The read these labels are of (labels.rs). */
@@ -149,7 +154,7 @@ function press(id: string) {
 }
 
 function close() {
-  replaced.value++;
+  ritual.value = null;
   labels.value = [];
   column.value = null;
   invoke("hide_labels").catch(() => {});
@@ -171,9 +176,15 @@ onMounted(async () => {
   unlistenSettings = await listen<Settings>("settings-changed", ({ payload }) => applySettings(payload));
   unlistenPress = await listen<string>("label-press", ({ payload }) => press(payload));
   unlistenHover = await listen<string | null>("label-hover", ({ payload }) => (hovered.value = payload));
+  unlistenRitual = await listen<RitualShown>("ritual", ({ payload }) => {
+    ritualAway.value = false;
+    ritual.value = payload;
+    ritualUsed.value = true;
+  });
+  unlistenRitualHover = await listen<boolean>("ritual-hover", ({ payload }) => (ritualAway.value = payload));
   window.addEventListener("resize", placeButtons);
   unlisten = await listen<{ session: number; labels: Label[]; names: string[]; column?: Column | null }>("labels", ({ payload }) => {
-    replaced.value++;
+    ritual.value = null;
     if (!enabled) return;
     session = payload.session;
     hovered.value = null;
@@ -191,6 +202,8 @@ onUnmounted(() => {
   unlistenSettings?.();
   unlistenPress?.();
   unlistenHover?.();
+  unlistenRitual?.();
+  unlistenRitualHover?.();
   window.removeEventListener("resize", placeButtons);
   clearInterval(timer);
 });
@@ -198,7 +211,7 @@ onUnmounted(() => {
 
 <template>
   <div class="layer">
-    <component :is="RitualLayer" v-if="RitualLayer" :glass :colors :replaced />
+    <RitualLayer v-if="ritualUsed" :shown="ritual" :away="ritualAway" :glass :colors />
     <LabelColumn v-if="column" :column :rows="shown" :hovered :keep :glass :colors @placed="placeButtons" />
     <template v-else>
     <span

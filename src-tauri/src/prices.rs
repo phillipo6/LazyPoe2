@@ -46,8 +46,7 @@ pub async fn price_overview(league: String, category: String) -> Result<Value, S
     get(url).await
 }
 
-/// The uniques of one kind, with their prices (ritual/mod.rs: beta only).
-#[cfg(debug_assertions)]
+/// The uniques of one kind, with their prices (ritual/mod.rs).
 pub async fn unique_overview(league: &str, kind: &str) -> Result<Value, String> {
     let url = reqwest::Url::parse_with_params(&format!("{API}/economy/stash/current/item/overview"), &[("league", league), ("type", kind)]).map_err(|e| e.to_string())?;
     get(url).await

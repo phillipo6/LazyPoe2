@@ -184,6 +184,17 @@ const sections = computed<Section[]>(() => {
       ].map((step) => t(step, { key: mod })),
     },
     {
+      icon: "search",
+      title: "Stash search",
+      steps: [
+        "Open it from Stash search in the main window, or copy a waystone with {key} and choose its Stash search tab.",
+        "The text refuses your brick and dangerous lines and, if you marked some, asks for at least one of your good ones. Untick a group to leave it out.",
+        "Press Copy the text, click the search box of your stash in the game, then press Ctrl + V. LazyPoe2 never types or clicks in the game.",
+        "The game takes 250 characters at most. Brick lines go first, then dangerous, then good: each rule that doesn't fit is named above the text.",
+        "For waystones only, with the game in English for now. An unidentified waystone can light up: its modifiers can't be read yet. The developer tried it in the game, in English, and it seems to work: check a few waystones before you trust it, and tell us what you see.",
+      ].map((step) => t(step, { key: mod })),
+    },
+    {
       icon: "user",
       title: "Build profiles and backup",
       steps: [
@@ -204,6 +215,18 @@ const sections = computed<Section[]>(() => {
         "Heart of the Well, at the Well of Souls: a window shows where each value falls in its range, as its modifiers have no tiers. Its button opens the whole list, prefixes and suffixes; pin the window to keep it while you play. Press {key} again to update the options.",
         "It reads the screen with Windows OCR, only when you press the key: a line may now and then be missed or misread.",
         "The game can be in English, French or Spanish. A line that could be two modifiers, or a name that isn't certain, gets no tier or price.",
+      ].map((step) => t(step, { key: keyLabel(k?.screenRead), mod })),
+    },
+    {
+      icon: "eye",
+      title: "Ritual rewards",
+      key: s?.screenRead ? k?.screenRead : undefined,
+      steps: [
+        "Turn it on in Options → Experimental → Ritual rewards. Nothing is downloaded before you press Download, under a warning to read first. Then open the Ritual's Favours window and press {key}.",
+        "Each reward recognised has its price at its bottom, the best one stands out. “?” means that it isn't sure, and a number that there is something to check: hover that reward in the game and press {mod}. The prices hide while the mouse is on a reward.",
+        "This is a grey area. It downloads more than a thousand pictures (about 15 MB, 5 MB kept on this PC) that belong to GGG, which has not approved it. GGG's Terms of Use forbid automated access and copying without its written approval, and a use that breaks its rules can lead to sanctions on accounts. You decide.",
+        "These pictures don't come with LazyPoe2: we don't redistribute them ourselves, and the installer stays small. That doesn't make the download approved. Redownload gets the list and every picture again when the game adds items; turning the option off can delete them.",
+        "Work in progress: it may not work for you or may not name every item. It needs the game in English, and was only tried in the game on one screen. Your feedback is welcome on Discord.",
       ].map((step) => t(step, { key: keyLabel(k?.screenRead), mod })),
     },
     {

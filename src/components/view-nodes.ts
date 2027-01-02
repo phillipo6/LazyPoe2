@@ -1,5 +1,6 @@
 // A view's test without a browser: nodes that only keep what is shown and what a click or a typed
 // value does. Used with "@vitest-environment view".
+import { vi, type Mock } from "vitest";
 import { createRenderer, nextTick } from "vue";
 
 type Listener = (event: object) => void;
@@ -59,5 +60,11 @@ export const { createApp: createViewApp } = createRenderer<ViewNode, ViewNode>({
   },
 });
 export const click = async (node: ViewNode) => { (node.props.onClick as Listener)({ stopPropagation() {} }); await nextTick(); };
+/**
+ * The overlay just mounted listens to everything: it says so itself. A part it loads first can take long on a busy
+ * computer, and what is sent to it before that is lost: no wait afterwards brings it back.
+ */
+export const overlayReady = (invoke: Mock) =>
+  vi.waitFor(() => { if (!invoke.mock.calls.some(([command]) => command === "overlay_ready")) throw new Error("The overlay doesn't listen yet"); }, 25_000);
 /** A value typed or chosen, then left (its change event). */
 export const enter = async (node: ViewNode, value: string) => { ((node.props.onChange ?? node.props.onInput) as Listener)({ target: { value } }); await nextTick(); };

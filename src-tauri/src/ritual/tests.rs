@@ -43,6 +43,43 @@ fn reads_real_screens() {
     }
 }
 
+/// Real windows, by what their file's name starts with, and what must be read in them. In c3, two omens in grey at the
+/// top left, and Sinistral Exaltation, too close to one whose picture can't be downloaded, without a name. In c4 and c6
+/// the first reward's picture hides its ornament; in c4 it is under the mouse, and what the game writes about it covers
+/// the next ones. `RITUAL_WINDOWS=<folder> RITUAL_DIR=… cargo test the_real_windows -- --ignored`.
+#[test]
+#[ignore]
+fn the_real_windows_reported_by_the_user() {
+    let (_, pictures) = load(std::path::Path::new(&env("RITUAL_DIR"))).expect("pictures");
+    type Expected<'a> = &'a [((usize, usize), &'a str)];
+    let windows: [(&str, Expected); 4] = [
+        ("c3", &[
+            ((0, 0), "Omen of Sanctification"), ((2, 0), "Splinterheart"), ((0, 1), "Omen of Sinistral Crystallisation"), ((0, 2), "Crest of Ardura"),
+            ((3, 4), "The Sentry"), ((0, 5), "Seske's Spoon"), ((1, 5), "Nazir's Judgement"), ((3, 8), "Amor Mandragora"),
+        ]),
+        ("c4", &[((0, 0), "Sanguis Heroum"), ((0, 4), "Torchoak Step")]),
+        ("c5", &[
+            ((0, 0), "Umbilicus Immortalis"), ((0, 1), "The Vile Knight"), ((0, 3), "Coat of Red"), ((2, 3), "Omen of Greater Exaltation"),
+            ((0, 6), "Bramblejack"), ((0, 9), "Valako's Roar"), ((1, 9), "Breath of the Mountains"),
+        ]),
+        ("c6", &[
+            ((0, 0), "Umbilicus Immortalis"), ((2, 0), "Redbeak"), ((0, 1), "The Vile Knight"), ((0, 3), "Coat of Red"), ((2, 3), "Omen of Greater Exaltation"),
+            ((0, 6), "Bramblejack"), ((0, 9), "Valako's Roar"), ((1, 9), "Breath of the Mountains"),
+        ]),
+    ];
+    for (file, expected) in windows {
+        for height in [1080, 1440, 2160] {
+            let path = PathBuf::from(env("RITUAL_WINDOWS")).join(format!("{file}-{height}.png"));
+            let image = crate::ocr::load(&std::fs::read(&path).unwrap()).unwrap();
+            let lines = crate::ocr::read_both(&image, "en", if image.height <= 1600 { 2 } else { 1 }, (0, 0)).unwrap();
+            let grid = window(&image, &lines, (0, 0)).expect("window");
+            let found = rewards(&image, &grid, &pictures, (0, 0));
+            let named: Vec<_> = names(&found).into_iter().filter_map(|(at, name)| Some((at, name?))).collect();
+            assert_eq!(named, expected, "{path:?}");
+        }
+    }
+}
+
 /// The real download, whole: `RITUAL_DIR=<folder> RITUAL_LEAGUE=… cargo test downloads_for_real -- --ignored --nocapture`.
 /// `RITUAL_STOP`: stops after so many pictures.
 #[test]
@@ -74,12 +111,7 @@ fn screen(width: i32, height: i32, placed: &[Placed]) -> (Image, Line) {
                 canvas[(y0 + y) * cw + x0 + x] = BLUE;
             }
         }
-        let (left, top) = (x0 + (w * CELL - picture.width) / 2, y0 + (h * CELL - picture.height) / 2);
-        for (i, p) in picture.pixels.chunks(4).enumerate() {
-            let at = &mut canvas[(top + i / picture.width) * cw + left + i % picture.width];
-            let clear = 1.0 - f32::from(p[3]) / 255.0;
-            *at = [0, 1, 2].map(|k| f32::from(p[k]) + clear * at[k]);
-        }
+        // The picture is over the ornaments, as in the game.
         if picture.kind == Kind::Unique {
             for (drawn, x1, y1) in [(&FIRST, x0, y0), (&LAST, x0 + w * CELL - 10, y0 + h * CELL - 10)] {
                 for i in 0..100 {
@@ -87,6 +119,12 @@ fn screen(width: i32, height: i32, placed: &[Placed]) -> (Image, Line) {
                     canvas[(y1 + i / 10) * cw + x1 + i % 10] = [light * 0.35, light * 0.7, light];
                 }
             }
+        }
+        let (left, top) = (x0 + (w * CELL - picture.width) / 2, y0 + (h * CELL - picture.height) / 2);
+        for (i, p) in picture.pixels.chunks(4).enumerate() {
+            let at = &mut canvas[(top + i / picture.width) * cw + left + i % picture.width];
+            let clear = 1.0 - f32::from(p[3]) / 255.0;
+            *at = [0, 1, 2].map(|k| f32::from(p[k]) + clear * at[k]);
         }
     }
     let cell = height as f32 * 0.0487;
@@ -125,26 +163,59 @@ fn read(width: i32, height: i32, placed: &[Placed], pictures: &[Picture]) -> Vec
     rewards(&image, &grid, pictures, (0, 0))
 }
 
-/// The pictures that can't be downloaded (`RITUAL_EXTRA`: the trial's folder), and each of the others in turn, on a
-/// screen while they are missing from the set: the names they would pass for.
+/// The pictures that can't be downloaded (`RITUAL_EXTRA`: the trial's folder), with their sizes in cells.
+fn missing_pictures() -> Vec<((usize, usize), Picture)> {
+    let folder = PathBuf::from(env("RITUAL_EXTRA"));
+    let list: Value = serde_json::from_slice(&std::fs::read(folder.join("data/catalog.json")).unwrap()).unwrap();
+    let missing = list.as_array().unwrap().iter().filter(|e| e["group"] == "repoe");
+    missing
+        .map(|entry| {
+            let kind = if entry["kind"] == "unique" { Kind::Unique } else { Kind::Omen };
+            let names: Vec<String> = serde_json::from_value(entry["names"].clone()).unwrap();
+            // These are 104 pixels a cell and a little more.
+            let cells = |side: &str| (entry[side].as_f64().unwrap() / 106.0).round() as usize;
+            let size = (cells("w"), cells("h").min(4));
+            let said = base64::engine::general_purpose::STANDARD_NO_PAD.encode(format!(r#"[25,14,{{"w":{},"h":{}}}]"#, size.0, size.1));
+            let want = Wanted { url: format!("/image/{said}/"), names, kind: Kind::Omen, category: String::new() };
+            let mut picture = small(&std::fs::read(folder.join(entry["file"].as_str().unwrap())).unwrap(), &want).unwrap();
+            picture.kind = kind;
+            (size, picture)
+        })
+        .collect()
+}
+
+/// Those, and each of the others in turn, on a screen while they are missing from the set: the names they would pass for.
 #[test]
 #[ignore]
 fn look_alikes() {
     let (_, pictures) = load(std::path::Path::new(&env("RITUAL_DIR"))).expect("pictures");
-    let folder = PathBuf::from(env("RITUAL_EXTRA"));
-    let list: Value = serde_json::from_slice(&std::fs::read(folder.join("data/catalog.json")).unwrap()).unwrap();
-    for entry in list.as_array().unwrap().iter().filter(|e| e["group"] == "repoe") {
-        let kind = if entry["kind"] == "unique" { Kind::Unique } else { Kind::Omen };
-        let names: Vec<String> = serde_json::from_value(entry["names"].clone()).unwrap();
-        // These are 104 pixels a cell and a little more.
-        let cells = |side: &str| (entry[side].as_f64().unwrap() / 106.0).round() as usize;
-        let size = (cells("w"), cells("h").min(4));
-        let said = base64::engine::general_purpose::STANDARD_NO_PAD.encode(format!(r#"[25,14,{{"w":{},"h":{}}}]"#, size.0, size.1));
-        let want = Wanted { url: format!("/image/{said}/"), names, kind: Kind::Omen, category: String::new() };
-        let mut picture = small(&std::fs::read(folder.join(entry["file"].as_str().unwrap())).unwrap(), &want).unwrap();
-        picture.kind = kind;
-        let found = read(2560, 1440, &[(1, 1, size, &picture)], &pictures);
-        println!("missing {:?} {size:?} -> {:?}", picture.names, found.iter().map(|r| (r.name.clone(), r.score, r.lead)).collect::<Vec<_>>());
+    for (size, picture) in missing_pictures() {
+        let placed = (1, 1, size, &picture);
+        let (mut image, title) = screen(2560, 1440, &[placed]);
+        let grid = window(&image, &[title], (0, 0)).expect("window");
+        for faded in [false, true] {
+            if faded {
+                fade(&mut image, &grid, &placed);
+            }
+            let found = rewards(&image, &grid, &pictures, (0, 0));
+            println!("missing {:?} {size:?} faded {faded} -> {:?}", picture.names, found.iter().map(|r| (r.name.clone(), r.score, r.lead)).collect::<Vec<_>>());
+        }
+    }
+    // The ones that would have no name in grey if those were in the set: too close to one of them.
+    let mut whole = pictures.clone();
+    whole.extend(missing_pictures().into_iter().map(|m| m.1));
+    for picture in pictures.iter().filter(|p| p.kind != Kind::Stack) {
+        let placed = (1, 1, *picture.boxes.last().unwrap(), picture);
+        let (mut image, title) = screen(2560, 1440, &[placed]);
+        let grid = window(&image, &[title], (0, 0)).expect("window");
+        fade(&mut image, &grid, &placed);
+        let named = |set: &[Picture]| rewards(&image, &grid, set, (0, 0)).into_iter().find(|r| r.name.is_some());
+        if let (Some(r), None) = (named(&pictures), named(&whole)) {
+            println!("faded, too close to a missing one: {:?} {:.3} {:.3}", r.name, r.score, r.lead);
+        }
+    }
+    if std::env::var("RITUAL_SHORT").is_ok() {
+        return;
     }
     let (mut right, mut unsure) = (0, 0);
     for (i, picture) in pictures.iter().enumerate() {
@@ -169,7 +240,76 @@ fn look_alikes() {
     println!("right {right}, no name {unsure}");
 }
 
-/// A picture of coloured discs, the same for the same number.
+/// Draws this box of a screen as the game draws what the player can't afford: grey, at half its light, over the blue.
+/// The game mixes light, not the values of the pixels: as on the real window this was measured on.
+fn fade(image: &mut Image, grid: &Grid, (c, r, (w, h), _): &Placed) {
+    let light = |v: f32| (v / 255.0).powf(2.2);
+    let edge = |start: f32, n: usize| (start + grid.cell * n as f32).round() as usize;
+    for y in edge(grid.y, *r) + 2..edge(grid.y, r + h) - 1 {
+        for x in edge(grid.x, *c) + 2..edge(grid.x, c + w) - 1 {
+            let at = (y * image.width as usize + x) * 4;
+            let p = [0, 1, 2].map(|k| f32::from(image.pixels[at + k]));
+            // What is only background stays as it is.
+            if (0..3).all(|k| (p[k] - BLUE[k]).abs() < 3.0) {
+                continue;
+            }
+            let grey = light((0.114 * p[0] + 0.587 * p[1] + 0.299 * p[2]) * 0.5);
+            for k in 0..3 {
+                image.pixels[at + k] = ((grey + 0.6 * light(BLUE[k])).powf(1.0 / 2.2) * 255.0).round().min(255.0) as u8;
+            }
+        }
+    }
+}
+
+/// Every picture of the set in turn, faded and not, at each height of screen: how many get their name, how many none,
+/// and the wrong ones. Then faded with its own picture missing from the set.
+#[test]
+#[ignore]
+fn every_picture_faded() {
+    let (_, pictures) = load(std::path::Path::new(&env("RITUAL_DIR"))).expect("pictures");
+    let short = std::env::var("RITUAL_SHORT").is_ok();
+    let sizes = [(1920, 1080), (2560, 1440), (3840, 2160)];
+    let only: i32 = std::env::var("RITUAL_HEIGHT").ok().and_then(|h| h.parse().ok()).unwrap_or(0);
+    for (width, height) in sizes.into_iter().filter(|s| only == 0 || s.1 == only) {
+        let mut count = HashMap::<(Kind, bool, &str), usize>::new();
+        for (i, picture) in pictures.iter().enumerate() {
+            let size = *picture.boxes.last().unwrap();
+            let placed = (1, 1, size, picture);
+            let (mut image, title) = screen(width, height, &[placed]);
+            let grid = window(&image, &[title], (0, 0)).expect("window");
+            for faded in [false, true] {
+                if faded {
+                    fade(&mut image, &grid, &placed);
+                }
+                let found = rewards(&image, &grid, &pictures, (0, 0));
+                let wrong = found.iter().find(|r| r.name.as_ref().is_some_and(|n| !picture.names.contains(n)));
+                if let Some(r) = wrong {
+                    println!("WRONG {height} faded {faded} {:?} -> {:?} {:.3} {:.3}", picture.names, r.name, r.score, r.lead);
+                }
+                let named = found.iter().any(|r| r.name.is_some());
+                let end = if wrong.is_some() { "wrong" } else if named { "right" } else { "no name" };
+                *count.entry((picture.kind, faded, end)).or_default() += 1;
+                if height == 1440 {
+                    println!("{end} faded {faded} {:?} {:?}", picture.names, found.iter().map(|r| (r.score, r.lead)).collect::<Vec<_>>());
+                }
+            }
+            if height == 1440 && !short {
+                let mut others = pictures.clone();
+                others.remove(i);
+                for r in rewards(&image, &grid, &others, (0, 0)) {
+                    if let Some(name) = r.name && !picture.names.contains(&name) {
+                        println!("without, faded {:?} -> {name} {:.3} {:.3}", picture.names, r.score, r.lead);
+                    }
+                }
+            }
+        }
+        let mut lines: Vec<String> = count.iter().map(|((kind, faded, end), n)| format!("{height} {kind:?} faded {faded} {end}: {n}")).collect();
+        lines.sort();
+        println!("{}", lines.join("\n"));
+    }
+}
+
+/// A picture of coloured discs, the same for the same number, away from its edges and from the ornaments.
 fn drawn(number: u32, name: &str, kind: Kind, (w, h): (usize, usize)) -> Picture {
     let mut next = number.wrapping_mul(2_654_435_761) | 1;
     let mut any = |most: f32| {
@@ -183,6 +323,10 @@ fn drawn(number: u32, name: &str, kind: Kind, (w, h): (usize, usize)) -> Picture
     let mut pixels = vec![0u8; width * height * 4];
     for (i, p) in pixels.chunks_mut(4).enumerate() {
         let (x, y) = ((i % width) as f32, (i / width) as f32);
+        let (right, under) = (width as f32 - 1.0 - x, height as f32 - 1.0 - y);
+        if x.min(y).min(right).min(under) < 5.0 || x.max(y) < 12.0 || right.max(under) < 12.0 {
+            continue;
+        }
         for d in discs.iter().filter(|d| (x - d[0]).hypot(y - d[1]) < d[2]) {
             p.copy_from_slice(&[d[3] as u8, d[4] as u8, d[5] as u8, 255]);
         }
@@ -278,6 +422,85 @@ fn a_grey_unique_and_a_stack_with_its_count_are_still_recognised() {
     assert_eq!(names(&rewards(&image, &grid, &all, (0, 0))), [((0, 0), Some("Helmet")), ((5, 5), Some("Orb"))]);
 }
 
+/// The picture of many belts and charms hides the ornament that tells a unique: they are named all the same, in the
+/// first cell of the grid as in any other, and under the mouse, where the background is green.
+#[test]
+fn a_unique_whose_picture_hides_its_ornament_is_named_anywhere() {
+    let mut all = some_pictures();
+    for (i, size) in [(1, 1), (2, 1), (1, 2)].into_iter().enumerate() {
+        let mut picture = drawn(100 + i as u32, &format!("Hides {size:?}"), Kind::Unique, size);
+        for (i, p) in picture.pixels.chunks_mut(4).enumerate() {
+            let (x, y) = (i % (size.0 * CELL), i / (size.0 * CELL));
+            if x < 12 && y < 12 && x.min(y) > 1 {
+                p.copy_from_slice(&[(x * 20) as u8, 90, (y * 20) as u8, 255]);
+            }
+        }
+        all.push(picture);
+    }
+    for (width, height) in [(1920, 1080), (2560, 1440), (3840, 2160)] {
+        for picture in &all[all.len() - 3..] {
+            let size = picture.boxes[0];
+            for (c, r) in [(0, 0), (0, 1), (1, 0), (5, 4), (COLUMNS - size.0, ROWS - size.1)] {
+                let placed = (c, r, size, picture);
+                let (mut image, title) = screen(width, height, &[placed]);
+                let grid = window(&image, &[title], (0, 0)).unwrap();
+                let hovered = |image: &mut Image| {
+                    for p in image.pixels.chunks_mut(4).filter(|p| (0..3).all(|k| (f32::from(p[k]) - BLUE[k]).abs() < 3.0)) {
+                        p[..3].copy_from_slice(&[2, 29, 2]);
+                    }
+                };
+                let seen = |image: &Image| {
+                    let found = rewards(image, &grid, &all, (0, 0));
+                    assert_eq!(names(&found), [((c, r), Some(picture.names[0].as_str()))], "{width}x{height} {c},{r}");
+                    assert_eq!(found[0].kind, Some(Kind::Unique));
+                };
+                seen(&image);
+                hovered(&mut image);
+                seen(&image);
+            }
+        }
+    }
+}
+
+#[test]
+fn rewards_the_player_cannot_afford_are_named_at_every_size_of_screen() {
+    let all = some_pictures();
+    let placed: Vec<Placed> = vec![(0, 0, (2, 2), &all[0]), (2, 0, (2, 4), &all[1]), (4, 0, (1, 1), &all[2]), (0, 2, (1, 1), &all[3]), (0, 3, (1, 1), &all[4]), (6, 6, (1, 1), &all[5])];
+    let expected = [((0, 0), Some("Helmet")), ((2, 0), Some("Bow")), ((4, 0), Some("Ring")), ((0, 2), Some("Omen of One")), ((0, 3), Some("Omen of Two")), ((6, 6), Some("Orb"))];
+    for (width, height) in [(1920, 1080), (2560, 1440), (3840, 2160), (5120, 2160)] {
+        let (mut image, title) = screen(width, height, &placed);
+        let grid = window(&image, &[title], (0, 0)).unwrap();
+        // One after the other: those left in colour keep their names next to the others.
+        for one in &placed {
+            fade(&mut image, &grid, one);
+            assert_eq!(names(&rewards(&image, &grid, &all, (0, 0))), expected, "{width}x{height}");
+        }
+    }
+}
+
+/// Two rewards that only their colours tell apart: in colour each has its name, faded neither has.
+#[test]
+fn a_faded_reward_that_only_its_colour_would_tell_has_no_name() {
+    let mut all = some_pictures();
+    let mut twin = all[3].clone();
+    twin.names = vec!["Omen in Grey".into()];
+    for p in twin.pixels.chunks_mut(4) {
+        let grey = (0.114 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.299 * f32::from(p[2])) as u8;
+        p[..3].fill(grey);
+    }
+    all.push(twin);
+    for (width, height) in [(1920, 1080), (2560, 1440), (3840, 2160)] {
+        for picture in [&all[3], all.last().unwrap()] {
+            let placed = (3, 3, (1, 1), picture);
+            let (mut image, title) = screen(width, height, &[placed]);
+            let grid = window(&image, &[title], (0, 0)).unwrap();
+            assert_eq!(names(&rewards(&image, &grid, &all, (0, 0))), [((3, 3), Some(picture.names[0].as_str()))]);
+            fade(&mut image, &grid, &placed);
+            assert_eq!(names(&rewards(&image, &grid, &all, (0, 0))), [((3, 3), None)]);
+        }
+    }
+}
+
 #[test]
 fn the_window_is_found_by_its_title_or_its_last_line_only() {
     let all = some_pictures();
@@ -364,13 +587,25 @@ fn a_whole_download_is_put_in_use_and_reads_the_same() {
     assert!(progress.bytes > 0 && lock(&asked).iter().all(|a| a.to_lowercase().contains("user-agent: lazypoe2/")));
     let (_, pictures) = load(&dir).unwrap();
     assert_eq!(from_bytes(&to_bytes(5, &pictures).unwrap()).unwrap(), (5, pictures.clone()));
+    assert_eq!(about(&dir), Some(load(&dir).unwrap().0));
     assert!((pictures[0].width, pictures[0].height) == (CELL, CELL) && unfinished(&dir).is_none() && !new_dir(&dir).exists());
     // Damaged: as if they weren't there.
     let bytes = std::fs::read(dir.join("pictures.bin")).unwrap();
     std::fs::write(dir.join("pictures.bin"), &bytes[..bytes.len() / 2]).unwrap();
     assert!(load(&dir).is_none());
     delete(&dir).unwrap();
-    assert!(!dir.join("pictures.bin").exists());
+    assert!(!dir.join("pictures.bin").exists() && about(&dir).is_none());
+}
+
+#[test]
+fn it_is_off_until_chosen() {
+    let dir = folder("chosen");
+    assert!(!super::chosen(&dir));
+    // Neither the pictures nor an unfinished download turn it on.
+    std::fs::create_dir_all(new_dir(&dir)).unwrap();
+    std::fs::write(dir.join("pictures.bin"), b"").unwrap();
+    assert!(!super::chosen(&dir) && about(&dir).is_none());
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

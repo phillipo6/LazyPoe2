@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -247,6 +248,19 @@ pub fn from_bytes(bytes: &[u8]) -> Option<(u64, Vec<Picture>)> {
     rows.next().is_none().then_some((head.at, out))
 }
 
+/// What `load` would say of the pictures in use, without reading them.
+pub fn about(dir: &Path) -> Option<Set> {
+    let mut file = fs::File::open(set_path(dir)).ok()?;
+    let bytes = file.metadata().ok()?.len();
+    let mut length = [0; 4];
+    file.read_exact(&mut length).ok()?;
+    let length = u64::from(u32::from_le_bytes(length));
+    let mut head = Vec::new();
+    file.take(length.min(bytes)).read_to_end(&mut head).ok()?;
+    let head: Head = serde_json::from_slice(&head).ok()?;
+    Some(Set { at: head.at, count: head.pictures.len(), bytes })
+}
+
 /// The pictures in use. None: never downloaded, or damaged.
 pub fn load(dir: &Path) -> Option<(Set, Vec<Picture>)> {
     let bytes = fs::read(set_path(dir)).ok()?;
@@ -333,9 +347,9 @@ async fn get(client: &reqwest::Client, url: Url, most: usize) -> Result<Answer, 
 async fn get_list(client: &reqwest::Client, league: &str) -> Result<Vec<Wanted>, Stop> {
     let json = async |url: Url| match get(client, url, MAX_LIST).await? {
         Answer::Body(body) => serde_json::from_slice::<Value>(&body).map_err(|_| Stop::Failed("The list of the pictures can't be read.".into())),
-        Answer::Gone => Err(Stop::Failed("The list of the pictures isn't there anymore.".into())),
+        Answer::Gone => Err(Stop::Failed("The list of the pictures can't be read.".into())),
     };
-    let address = |r: Result<Url, _>| r.map_err(|_| Stop::Failed("The list of the pictures has a wrong address.".into()));
+    let address = |r: Result<Url, _>| r.map_err(|_| Stop::Failed("The list of the pictures can't be read.".into()));
     let stacks = json(address(Url::parse(STACKS))?).await?;
     let mut uniques = Vec::new();
     for kind in UNIQUE_KINDS {
@@ -343,7 +357,7 @@ async fn get_list(client: &reqwest::Client, league: &str) -> Result<Vec<Wanted>,
         tokio_rest().await;
     }
     let list = wanted(&stacks, &uniques);
-    if list.len() < LEAST { Err(Stop::Failed("The list of the pictures is incomplete.".into())) } else { Ok(list) }
+    if list.len() < LEAST { Err(Stop::Failed("The list of the pictures can't be read.".into())) } else { Ok(list) }
 }
 
 async fn tokio_rest() {
@@ -385,7 +399,7 @@ pub async fn fetch(client: &reqwest::Client, dir: &Path, list: &[Wanted], addres
         }
         let mut asked = Vec::new();
         for want in few {
-            let url = address(&want.url).ok_or_else(|| Stop::Failed("A picture has a wrong address.".into()))?;
+            let url = address(&want.url).ok_or_else(|| Stop::Failed("The list of the pictures can't be read.".into()))?;
             let client = client.clone();
             asked.push(tauri::async_runtime::spawn(async move { get(&client, url, MAX_BYTES).await }));
         }

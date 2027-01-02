@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref, type Component } from "vue";
 import rareGloves from "./item/fixtures/rare-gloves.txt?raw";
-import { createViewApp, ViewNode } from "./components/view-nodes";
+import { createViewApp, overlayReady, ViewNode } from "./components/view-nodes";
 
 const app = vi.hoisted(() => {
   const nothing = () => {};
@@ -51,6 +51,7 @@ async function open(view: Component) {
   mounted.config.errorHandler = (e) => { throw e; };
   mounted.mount(root);
   close = () => mounted.unmount();
+  if (view === OverlayView) await overlayReady(app.invoke);
   await flush();
   return root;
 }

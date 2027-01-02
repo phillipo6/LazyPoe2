@@ -1,7 +1,7 @@
 // @vitest-environment view
 // Alt + B at the Well of Souls: the column the overlay really sends, its backend played by the test.
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { createViewApp, ViewNode } from "./components/view-nodes";
+import { createViewApp, overlayReady, ViewNode } from "./components/view-nodes";
 import type { ScreenLine } from "./item/screen-read";
 
 const app = vi.hoisted(() => {
@@ -28,7 +28,7 @@ vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 vi.mock("./hidden-beneath", () => ({ useHiddenBeneath: () => {} }));
 
 const { default: OverlayView } = await import("./views/OverlayView.vue");
-const { language } = await import("./i18n");
+const { language, languageReady } = await import("./i18n");
 
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r)); };
 const line = (text: string, x: number, y: number, width: number): ScreenLine => ({ text, x, y, width, height: 28 });
@@ -47,6 +47,8 @@ async function read(lines: ScreenLine[]) {
   mounted.config.errorHandler = (e) => { throw e; };
   mounted.mount(new ViewNode("root"));
   close = () => mounted.unmount();
+  await overlayReady(app.invoke);
+  await languageReady(); // Some languages are in a file of their own.
   await flush();
   app.invoke.mockClear();
   for (const f of [...app.listeners.get("screen-read")!]) f({ payload: { lines, error: null, window: "overlay", session: 4 } });

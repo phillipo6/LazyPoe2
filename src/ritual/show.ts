@@ -1,29 +1,20 @@
-// BETA ONLY: the prices of the Ritual's rewards, from a screen read to the labels' window. Loaded by the overlay in
-// development alone (import.meta.env.DEV).
+// The prices of the Ritual's rewards, from a screen read to the labels' window. Loaded by the overlay only once the
+// option is on (prepare.ts).
 import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { t } from "../i18n";
 import { elapsed } from "../item/listing";
 import { prices, resolveLeague } from "../prices";
 import type { Settings } from "../settings";
-import { ritualLayer, type Favours, type Quotes, type Status } from "./ritual";
+import { ritualLayer, type Favours, type Quotes } from "./ritual";
+import { say } from "./words";
 
 /** Longer than this without poe.ninja's uniques: the rest is shown without them. */
 const PATIENCE = 2500;
 
 /** The prices of uniques, asked at most once an hour (mod.rs), only with the option on. */
-async function quotesOf(chosen: string): Promise<Quotes | undefined> {
+export async function quotesOf(chosen: string): Promise<Quotes | undefined> {
   const league = await resolveLeague(chosen);
   return invoke<Quotes>("ritual_quotes", { league }).catch(() => undefined);
-}
-
-/** Ready before the first press: asked at the start, and once the pictures are there. */
-export async function prepareRitual(settings: () => Settings | null): Promise<UnlistenFn> {
-  const ready = (status: Status) => {
-    if (status.on && status.set && !status.job?.running) void quotesOf(settings()?.prices?.league ?? "").catch(() => {});
-  };
-  const unlisten = await listen<Status>("ritual-status", ({ payload }) => ready(payload));
-  void invoke<Status>("ritual_status").then(ready).catch(() => {});
-  return unlisten;
 }
 
 export async function showRitual(favours: Favours, session: number, settings: Settings | null): Promise<void> {
@@ -41,11 +32,11 @@ export async function showRitual(favours: Favours, session: number, settings: Se
     worth: { ...snapshot?.units },
     units: settings?.prices?.units ?? [],
     uniques: quotes?.quotes,
-    key: settings?.shortcuts.modCheck.label || "your Price check key",
+    key: settings?.shortcuts.modCheck.label || say("key"),
     highlight: !!settings?.screenReadBest,
-    note: snapshot ? `poe.ninja · ${elapsed(Date.now() - Math.min(snapshot.fetchedAt, quotes?.at ?? Infinity))} ago` : "poe.ninja",
+    note: snapshot ? `poe.ninja · ${t("{age} ago", { age: elapsed(Date.now() - Math.min(snapshot.fetchedAt, quotes?.at ?? Infinity)) })}` : "poe.ninja",
   });
-  if (!on && favours.state === "ready") Object.assign(layer, { bands: [], cases: [], best: undefined, line: settings?.prices?.enabled ? "The prices aren't there yet." : "The prices are off: Options → Prices." });
+  if (!on && favours.state === "ready") Object.assign(layer, { bands: [], cases: [], best: undefined, line: say(settings?.prices?.enabled ? "notYet" : "pricesOff") });
   // Refused (a key or a click meanwhile): nothing else is shown in its place.
   await invoke("show_ritual", { session, layer, rewards: layer.bands.map((b) => [b.x, b.y, b.width, b.height]) }).catch(() => {});
 }

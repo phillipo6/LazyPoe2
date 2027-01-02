@@ -25,6 +25,10 @@ const MIN_GRID: f32 = 8.0;
 const MIN_UNIQUE: f32 = 0.845;
 const MIN_STACK: f32 = 0.90;
 const MIN_LEAD: f32 = 0.05;
+const MIN_UNIQUE_LEAD: f32 = 0.06;
+/// The same for one in grey, the player can't afford: without their colours more of them look alike.
+const MIN_FADED: f32 = 0.90;
+const MIN_FADED_LEAD: f32 = 0.06;
 /// Likeness to the ornament of uniques, in their corners.
 const ORNAMENT: f32 = 0.62;
 const LAST_ORNAMENT: f32 = 0.70;
@@ -37,8 +41,12 @@ pub const LAST: [&[u8; 10]; 10] = [b"2222222258", b"2222222247", b"2222222247", 
 /// Rewards whose picture can't be downloaded, or is the same as another's, and would pass for these ones, never named:
 /// the Guiding Palm for its three later forms, Requiem for Elysium, Omen of Recombination for the one of Bartering.
 const NEVER_SURE: [&str; 5] = ["Guiding Palm of the Heart", "Guiding Palm of the Eye", "Guiding Palm of the Mind", "Elysium", "Omen of Bartering"];
+/// Never named once in grey: only their colours tell them from one whose picture can't be downloaded, the Omens of
+/// Alchemy, of Coronation and of Greater Annulment (`look_alikes` in tests.rs finds them).
+const NEVER_SURE_FADED: [&str; 5] =
+    ["Omen of Sinistral Exaltation", "Omen of Greater Exaltation", "Omen of Refreshment", "Omen of Whittling", "Omen of Sinistral Annulment"];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Unique,
@@ -297,6 +305,27 @@ fn tint(cells: &Cells, c: usize, r: usize) -> Option<usize> {
     (count[most] > 40).then_some(most)
 }
 
+/// The dark colour the game puts behind an item, when enough of it is seen in these cells. What the game writes over the
+/// grid has none.
+fn background(cells: &Cells, (c, r): (usize, usize), (w, h): (usize, usize)) -> Option<[f32; 3]> {
+    let dark = |p: &[f32; 3]| {
+        let (least, most) = (p[0].min(p[1]).min(p[2]), p[0].max(p[1]).max(p[2]));
+        least < 8.0 && most < 45.0 && most - least > 14.0
+    };
+    let (w, h) = (w * CELL, h * CELL);
+    let seen: Vec<[f32; 3]> = (0..w * h).map(|i| cells.at(PAD + c * CELL + i % w, PAD + r * CELL + i / w)).filter(dark).collect();
+    (seen.len() > 100).then(|| middle(&seen))
+}
+
+/// The middle value of each colour.
+fn middle(pixels: &[[f32; 3]]) -> [f32; 3] {
+    [0, 1, 2].map(|k| {
+        let mut one: Vec<f32> = pixels.iter().map(|p| p[k]).collect();
+        one.sort_by(f32::total_cmp);
+        one[one.len() / 2]
+    })
+}
+
 /// Likeness of a cell's corner with an ornament, at the best of nine places.
 fn ornament(cells: &Cells, drawn: &[&[u8; 10]; 10], x: usize, y: usize) -> f32 {
     let digit = |c: u8| f32::from(if c.is_ascii_digit() { c - b'0' } else { c - b'a' + 10 });
@@ -342,8 +371,48 @@ fn compared(w: usize, h: usize) -> Vec<(usize, usize)> {
     (0..w * h).map(|i| (i % w, i / w)).filter(|(x, y)| kept(*x, *y)).collect()
 }
 
+/// How the game draws a reward.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Look {
+    Colour,
+    /// In grey with its background, compared by light alone.
+    Grey,
+    /// The player can't afford it: in grey and half see-through, over the same coloured background as the others.
+    Faded,
+}
+
+/// Part of its own light, and of its opacity, a faded reward is compared with: measured on a real window.
+const FADED: f32 = 0.5;
+
+/// Whether what is in this box is faded, and then its background. Every pixel is then a grey, never a bright one, plus
+/// some of the background's colour. The dark parts of a reward in full colour, even a grey one, hide that colour.
+fn faded(cells: &Cells, (c, r): (usize, usize), size: (usize, usize)) -> Option<[f32; 3]> {
+    let seen: Vec<[f32; 3]> = compared(size.0, size.1).into_iter().map(|(x, y)| cells.at(PAD + c * CELL + x, PAD + r * CELL + y)).collect();
+    // The background: the middle of the most coloured eighth.
+    let spread = |p: &[f32; 3]| p[0].max(p[1]).max(p[2]) - p[0].min(p[1]).min(p[2]);
+    let mut most = seen.clone();
+    most.sort_by(|a, b| spread(b).total_cmp(&spread(a)));
+    most.truncate((seen.len() / 8).max(1));
+    let back = middle(&most);
+    if spread(&back) < 10.0 {
+        return None;
+    }
+    // The game mixes light, not the values of the pixels.
+    let light = |v: f32| (v.max(0.0) / 255.0).powf(2.2);
+    let value = |l: f32| l.powf(1.0 / 2.2) * 255.0;
+    let least = (0..3).min_by(|a, b| back[*a].total_cmp(&back[*b])).unwrap_or(0);
+    let more = back.map(|v| light(v) - light(back[least]));
+    // Without what is only background: a thin reward in full colour is mostly that.
+    let own: Vec<&[f32; 3]> = seen.iter().filter(|p| (0..3).any(|k| (p[k] - back[k]).abs() > 4.0)).collect();
+    let fits = own.iter().filter(|p| {
+        let grey = light(p[least]);
+        p[least] < 140.0 && (0..3).all(|k| p[k] > value(grey + 0.25 * more[k]) - 2.5 && p[k] < value(grey + 1.15 * more[k]) + 2.5)
+    });
+    (own.len() * 20 > seen.len() && fits.count() * 100 >= own.len() * 95).then_some(back)
+}
+
 /// The picture in its box, over this background.
-fn over(picture: &Picture, (w, h): (usize, usize), kept: &[(usize, usize)], back: [f32; 3], grey: bool) -> Vec<f32> {
+fn over(picture: &Picture, (w, h): (usize, usize), kept: &[(usize, usize)], back: [f32; 3], look: Look) -> Vec<f32> {
     let (left, top) = ((w * CELL - picture.width) / 2, (h * CELL - picture.height) / 2);
     let mut out = Vec::with_capacity(kept.len() * 3);
     for &(x, y) in kept {
@@ -351,23 +420,47 @@ fn over(picture: &Picture, (w, h): (usize, usize), kept: &[(usize, usize)], back
         let p = if inside {
             let i = ((y - top) * picture.width + x - left) * 4;
             let p = &picture.pixels[i..i + 4];
-            let clear = 1.0 - f32::from(p[3]) / 255.0;
-            [0, 1, 2].map(|c| f32::from(p[c]) + clear * back[c])
+            let opaque = f32::from(p[3]) / 255.0;
+            if look == Look::Faded {
+                let light = 0.114 * f32::from(p[0]) + 0.587 * f32::from(p[1]) + 0.299 * f32::from(p[2]);
+                back.map(|b| FADED * light + (1.0 - FADED * opaque) * b)
+            } else {
+                [0, 1, 2].map(|c| f32::from(p[c]) + (1.0 - opaque) * back[c])
+            }
         } else {
             back
         };
-        push(&mut out, p, grey);
+        push(&mut out, p, look);
     }
     unit(&mut out);
     out
 }
 
-fn push(out: &mut Vec<f32>, p: [f32; 3], grey: bool) {
-    if grey { out.push((p[0] + p[1] + p[2]) / 3.0) } else { out.extend(p) }
+fn push(out: &mut Vec<f32>, p: [f32; 3], look: Look) {
+    if look == Look::Grey { out.push((p[0] + p[1] + p[2]) / 3.0) } else { out.extend(p) }
 }
 
-/// Every picture of this size and these kinds, the most alike first: its likeness and its place in `pictures`.
-fn ranked(cells: &Cells, pictures: &[Picture], kinds: &[Kind], (c, r): (usize, usize), size: (usize, usize), grey: bool) -> Vec<(f32, usize)> {
+/// Every picture of this size and these kinds, the most alike first: its likeness and its place in `pictures`. And
+/// whether the first one is so as a reward the player can't afford.
+fn ranked(cells: &Cells, pictures: &[Picture], kinds: &[Kind], at: (usize, usize), size: (usize, usize), grey: bool) -> (Vec<(f32, usize)>, bool) {
+    let mut found = ranked_as(cells, pictures, kinds, at, size, if grey { Look::Grey } else { Look::Colour }, if grey { None } else { background(cells, at, size) });
+    let mut pale = false;
+    if let Some(back) = faded(cells, at, size) {
+        // A dark and grey reward in full colour can look like a faded one: each picture counts as the better of the two,
+        // so that one reward faded and another in colour that look the same have no name.
+        let mut best = vec![f32::MIN; pictures.len()];
+        let others = ranked_as(cells, pictures, kinds, at, size, Look::Faded, Some(back));
+        pale = others.first().map(|o| o.0) > found.first().map(|f| f.0);
+        found.extend(others);
+        found.iter().for_each(|(score, i)| best[*i] = best[*i].max(*score));
+        found.retain(|(score, i)| *score == best[*i]);
+        found.sort_by(|a, b| b.0.total_cmp(&a.0));
+    }
+    (found, pale)
+}
+
+/// The same, for one look. `back`: the background, when it is known.
+fn ranked_as(cells: &Cells, pictures: &[Picture], kinds: &[Kind], (c, r): (usize, usize), size: (usize, usize), look: Look, back: Option<[f32; 3]>) -> Vec<(f32, usize)> {
     let kept = compared(size.0, size.1);
     let (x, y) = (PAD + c * CELL, PAD + r * CELL);
     let shifts: Vec<(i32, i32)> = (-2..=2).flat_map(|dy| (-2..=2).map(move |dx| (dx, dy))).collect();
@@ -376,7 +469,7 @@ fn ranked(cells: &Cells, pictures: &[Picture], kinds: &[Kind], (c, r): (usize, u
         .map(|(dx, dy)| {
             let mut p = Vec::with_capacity(kept.len() * 3);
             for (u, v) in &kept {
-                push(&mut p, cells.at((x + u).wrapping_add_signed(*dx as isize), (y + v).wrapping_add_signed(*dy as isize)), grey);
+                push(&mut p, cells.at((x + u).wrapping_add_signed(*dx as isize), (y + v).wrapping_add_signed(*dy as isize)), look);
             }
             unit(&mut p);
             p
@@ -387,11 +480,7 @@ fn ranked(cells: &Cells, pictures: &[Picture], kinds: &[Kind], (c, r): (usize, u
     let light = |p: &[f32; 3]| p[0].max(p[1]).max(p[2]);
     dark.sort_by(|a, b| light(a).total_cmp(&light(b)));
     dark.truncate(dark.len() * 35 / 100);
-    let back = [0, 1, 2].map(|c| {
-        let mut one: Vec<f32> = dark.iter().map(|p| p[c]).collect();
-        one.sort_by(f32::total_cmp);
-        one[one.len() / 2]
-    });
+    let back = back.unwrap_or_else(|| middle(&dark));
     let candidates: Vec<usize> = (0..pictures.len()).filter(|i| kinds.contains(&pictures[*i].kind) && pictures[*i].boxes.contains(&size)).collect();
     if candidates.is_empty() {
         return Vec::new();
@@ -405,7 +494,7 @@ fn ranked(cells: &Cells, pictures: &[Picture], kinds: &[Kind], (c, r): (usize, u
                 all.spawn(move || {
                     part.iter()
                         .map(|&i| {
-                            let t = over(&pictures[i], size, kept, back, grey);
+                            let t = over(&pictures[i], size, kept, back, look);
                             let (at, score) = seen.iter().map(|s| dot(&t, s)).enumerate().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((12, 0.0));
                             (score, i, at)
                         })
@@ -418,7 +507,7 @@ fn ranked(cells: &Cells, pictures: &[Picture], kinds: &[Kind], (c, r): (usize, u
     found.sort_by(|a, b| b.0.total_cmp(&a.0));
     // The best ones again, by quarters of a pixel around the best place.
     let (dx, dy) = shifts[found[0].2];
-    let near: Vec<Vec<f32>> = found.iter().take(12).map(|f| over(&pictures[f.1], size, &kept, back, grey)).collect();
+    let near: Vec<Vec<f32>> = found.iter().take(12).map(|f| over(&pictures[f.1], size, &kept, back, look)).collect();
     for step in 0..49 {
         let (fx, fy) = (x as f32 + dx as f32 + (step % 7) as f32 * 0.25 - 0.75, y as f32 + dy as f32 + (step / 7) as f32 * 0.25 - 0.75);
         let (ix, iy) = (fx.floor(), fy.floor());
@@ -429,7 +518,7 @@ fn ranked(cells: &Cells, pictures: &[Picture], kinds: &[Kind], (c, r): (usize, u
             let (x0, x1) = (clamp(ix + *u as f32, GRID_W - 1), clamp(ix + *u as f32 + 1.0, GRID_W - 1));
             let (y0, y1) = (clamp(iy + *v as f32, GRID_H - 1), clamp(iy + *v as f32 + 1.0, GRID_H - 1));
             let (a, b, c, d) = (cells.at(x0, y0), cells.at(x1, y0), cells.at(x0, y1), cells.at(x1, y1));
-            push(&mut p, [0, 1, 2].map(|i| (a[i] * (1.0 - ax) + b[i] * ax) * (1.0 - ay) + (c[i] * (1.0 - ax) + d[i] * ax) * ay), grey);
+            push(&mut p, [0, 1, 2].map(|i| (a[i] * (1.0 - ax) + b[i] * ax) * (1.0 - ay) + (c[i] * (1.0 - ax) + d[i] * ax) * ay), look);
         }
         unit(&mut p);
         for (f, t) in found.iter_mut().zip(&near) {
@@ -441,12 +530,19 @@ fn ranked(cells: &Cells, pictures: &[Picture], kinds: &[Kind], (c, r): (usize, u
 }
 
 /// The name, its likeness and its lead over the next one. No name: too far from every picture, or two too close.
-fn verdict(pictures: &[Picture], ranked: &[(f32, usize)], unique: bool) -> (Option<usize>, f32, f32) {
+/// `ornament`: the one of uniques is seen; without it, the picture alone must tell, and be more alike.
+fn verdict(pictures: &[Picture], (ranked, pale): &(Vec<(f32, usize)>, bool), ornament: bool) -> (Option<usize>, f32, f32) {
     let Some(&(score, first)) = ranked.first() else { return (None, 0.0, 0.0) };
     let names = &pictures[first].names;
     let next = ranked.iter().find(|(_, i)| pictures[*i].names != *names).map_or(0.0, |n| n.0);
     let lead = score - next;
-    let sure = score >= if unique { MIN_UNIQUE } else { MIN_STACK } && lead >= MIN_LEAD && names.len() == 1 && !NEVER_SURE.contains(&names[0].as_str());
+    let (least, ahead) = if *pale {
+        (MIN_FADED, MIN_FADED_LEAD)
+    } else {
+        (if ornament { MIN_UNIQUE } else { MIN_STACK }, if pictures[first].kind == Kind::Unique { MIN_UNIQUE_LEAD } else { MIN_LEAD })
+    };
+    let doubt = |name: &str| NEVER_SURE.contains(&name) || (*pale && NEVER_SURE_FADED.contains(&name));
+    let sure = score >= least && lead >= ahead && names.len() == 1 && !doubt(&names[0]);
     (sure.then_some(first), score, lead)
 }
 
@@ -470,7 +566,7 @@ pub fn rewards(image: &Image, grid: &Grid, pictures: &[Picture], origin: (i32, i
             if used[r][c] || (tints[r][c].is_none() && !unique) {
                 continue;
             }
-            // One the player can't afford is drawn in grey.
+            // One whose ornament is grey.
             let mut spread: Vec<f32> = (0..100)
                 .map(|i| cells.at(PAD + c * CELL + i % 10, PAD + r * CELL + i / 10))
                 .filter(|p| p[0].max(p[1]).max(p[2]) > 45.0)
@@ -478,15 +574,19 @@ pub fn rewards(image: &Image, grid: &Grid, pictures: &[Picture], origin: (i32, i
                 .collect();
             spread.sort_by(f32::total_cmp);
             let grey = unique && !spread.is_empty() && spread[spread.len() / 2] < 25.0;
-            let kinds: &[Kind] = if unique { &[Kind::Unique] } else { &[Kind::Omen, Kind::Stack] };
             let mut best: Option<Try> = None;
-            for &(w, h) in if unique { &SIZES[..] } else { &SIZES[..1] } {
+            for &(w, h) in if unique || background(&cells, (c, r), (1, 1)).is_some() { &SIZES[..] } else { &SIZES[..1] } {
+                // Without the ornament it can still be a unique, whose own picture hides it: many belts and charms do.
+                let kinds: &[Kind] = if unique || (w, h) != (1, 1) { &[Kind::Unique] } else { &[Kind::Omen, Kind::Stack, Kind::Unique] };
                 let inside = r + h <= ROWS && c + w <= COLUMNS;
                 let free = |y: usize, x: usize| !used[y][x] && (!starts[y][x] || (y, x) == (r, c));
                 if !inside || !(r..r + h).all(|y| (c..c + w).all(|x| free(y, x))) {
                     continue;
                 }
                 let (name, score, lead) = verdict(pictures, &ranked(&cells, pictures, kinds, (c, r), (w, h), grey), unique);
+                if !unique && (w, h) != (1, 1) && name.is_none() {
+                    continue;
+                }
                 // The ornament of its last corner settles the size of a unique.
                 let key = score + if unique && last(c + w - 1, r + h - 1) > LAST_ORNAMENT { 0.15 } else { 0.0 };
                 if best.is_none_or(|b| key > b.0) {
@@ -494,6 +594,7 @@ pub fn rewards(image: &Image, grid: &Grid, pictures: &[Picture], origin: (i32, i
                 }
             }
             let Some((_, (w, h), name, score, lead)) = best else { continue };
+            let unique = unique || name.is_some_and(|i| pictures[i].kind == Kind::Unique);
             for row in &mut used[r..r + h] {
                 row[c..c + w].fill(true);
             }

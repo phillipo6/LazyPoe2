@@ -3,6 +3,7 @@
 // &setup=new|known: the first setup, as a new player or one who already used LazyPoe2 sees it. Nothing is saved.
 // Captured by scripts/screenshots.ps1.
 
+import { t } from "../../src/i18n";
 import { createApp, nextTick } from "vue";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
@@ -13,6 +14,18 @@ import { WINDOW_ANSWERS } from "./window-answers";
 import currencyLayout from "../../src/wealth/currency-layout.json";
 
 const params = new URLSearchParams(location.search);
+/** &search=…: the map check rules shown in the Stash search, opened by itself. */
+const SEARCHES: Record<string, { brick?: string[]; danger?: string[]; wanted?: string[]; stats?: object }> = {
+  normal: { brick: ["monsters deal #% of damage as extra fire"], danger: ["players are periodically cursed with temporal chains", "players have #% less recovery rate of life and energy shield"], stats: { itemRarity: { good: 40 } } },
+  several: { brick: ["monsters deal #% of damage as extra fire", "monster damage penetrates #% elemental resistances"], danger: ["#% maximum player resistances"], wanted: ["abyss pits in area always have rewards"], stats: { itemRarity: { good: 40 }, packSize: { good: 15 }, revives: { brick: { to: 0 } }, dropChance: { danger: { from: 80, to: 95 } } } },
+  long: {
+    brick: ["monsters deal #% of damage as extra fire", "monsters deal #% of damage as extra chaos", "#% maximum player resistances", "players have #% less recovery rate of life and energy shield", "monster damage penetrates #% elemental resistances", "monsters have #% increased critical hit chance", "players are periodically cursed with temporal chains", "monsters have #% increased attack, cast and movement speed"],
+    danger: ["monsters have #% chance to poison on hit", "monsters have #% chance to inflict bleeding on hit", "#% less effect of curses on monsters", "players have #% less cooldown recovery rate", "monsters have #% increased stun buildup", "players gain #% reduced flask charges", "area has patches of shocked ground", "#% more monster life", "monsters are evasive", "monsters have #% increased accuracy rating", "monsters break armour equal to #% of physical damage dealt"],
+    stats: { itemRarity: { good: 40 } },
+  },
+  clash: { danger: ["monsters are evasive"], stats: { itemRarity: { good: 40, danger: { from: 30 } } } },
+  none: {},
+};
 const view = params.get("view") ?? "overlay";
 const fixtures = import.meta.glob("../../src/item/fixtures/**/*.txt", { query: "?raw", import: "default", eager: true });
 const EMOTIONS = ["Diluted Liquid Greed", "Diluted Liquid Guilt", "Diluted Liquid Ire", "Liquid Despair", "Liquid Disgust", "Liquid Envy", "Liquid Paranoia", "Concentrated Liquid Fear", "Concentrated Liquid Isolation", "Concentrated Liquid Suffering"];
@@ -291,7 +304,9 @@ const settings = {
     : {},
   // &rules=1: item rules on the gloves' fire resistance (low) and life hybrid (good).
   // &marks=1&stats=1: a waystone's stats marked by their value too.
-  mapCheck: params.get("rules")
+  mapCheck: params.get("search")
+    ? { enabled: true, active: 0, profiles: [{ name: "Ranger", brick: [], danger: [], wanted: [], ...SEARCHES[params.get("search")!], stats: { ...Object.fromEntries(["itemRarity", "packSize", "monsterRarity", "effectiveness", "dropChance"].map((key) => [key, { good: 0, best: 0 }])), ...Object.fromEntries(Object.entries(SEARCHES[params.get("search")!]?.stats ?? {}).map(([key, marks]) => [key, { good: 0, best: 0, ...marks }])) } }], stats: { enabled: true } }
+    : params.get("rules")
     ? {
         enabled: true,
         active: 0,
@@ -548,7 +563,7 @@ mockIPC(
         return stashPixels;
       case "show_labels":
         return emit("labels", args);
-      // Beta only (src/ritual). &ritual=<json>: what the option says of itself.
+      // src/ritual. &ritual=<json>: what the option says of itself.
       case "ritual_status":
       case "ritual_download":
       case "ritual_cancel":
@@ -680,7 +695,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       const at = tags.indexOf((e.target as HTMLElement).closest(".tag")!);
       if (at >= 0) void emit("label-press", String(at));
     });
-    // &screen=ritual (beta only): made-up rewards, at the places of a real 1440 px high screen. &state=off|missing.
+    // &screen=ritual: made-up rewards, at the places of a real 1440 px high screen. &state=missing.
     if (screen === "ritual") {
       const cell = 70 * scale;
       const reward = (c: number, r: number, w: number, h: number, kind: string | null, name: string | null) => ({ x: Math.round(409 * scale + c * cell), y: Math.round(356 * scale + r * cell), width: w * cell, height: h * cell, kind, name });
@@ -710,6 +725,8 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       box.dispatchEvent(new Event("input"));
     }
   }
+  // &search=: the Stash search, from its button in the main window or its tab in the overlay.
+  if (params.get("search")) ([...document.querySelectorAll(".wealth-access, .tabs button")].find((b) => b.textContent?.includes(t("Stash search"))) as HTMLElement | undefined)?.click();
   if (params.get("wealth")) (document.querySelector(".wealth-access") as HTMLElement | null)?.click();
   await wait(100);
   // &click=<selector>|<selector>: clicks them one after the other.

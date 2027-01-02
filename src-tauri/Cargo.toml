@@ -1,6 +1,6 @@
 [package]
 name = "lazy-poe2"
-version = "0.3.64"
+version = "0.3.65"
 description = "LazyPoe2: a Path of Exile 2 crafting overlay"
 authors = ["andyanthoine"]
 edition = "2024"

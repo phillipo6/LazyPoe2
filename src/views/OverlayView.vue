@@ -23,6 +23,7 @@ import TradePanel from "../components/TradePanel.vue";
 import ScreenReadView from "../components/ScreenReadView.vue";
 import ExpeditionView from "../components/ExpeditionView.vue";
 import MapCheckView from "../components/MapCheckView.vue";
+import StashSearch from "../components/StashSearch.vue";
 import { isMapItem } from "../item/map-check";
 import { statColors } from "../item/waystone-stats";
 import { editMapCheck, mapProfile, profileRules, saveProfileRules, waystoneStats } from "../profiles";
@@ -58,6 +59,7 @@ import { debugLog } from "../debug";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { DONATE_URL } from "../links";
 import { frameOwner } from "../frame-owner";
+import { prepareRitual } from "../ritual/prepare";
 
 type ResizeDirection = Parameters<ReturnType<typeof getCurrentWindow>["startResizeDragging"]>[0];
 
@@ -149,7 +151,10 @@ const tradingStart = ref<ItemStart | null>(null);
 const advancedView = computed(() => (craftView.value || tradingView.value) && !notice.value?.alone);
 /** A waystone or tablet: the map check shown (its tab), rather than crafting or price. */
 const mapView = ref(false);
+/** With it, for a waystone: the text for the stash's search box instead of this waystone's lines. */
+const stashView = ref(false);
 const isMap = computed(() => !!item.value && isMapItem(item.value) && settings.value?.mapCheck?.enabled !== false);
+const isWaystone = computed(() => isMap.value && /^Waystones?$/i.test(item.value!.itemClass));
 /** A screen read shown (the screen read shortcut), over the item. */
 let ocrRevision = 0;
 const screenRead = ref<{ lines: ScreenLine[]; error: string | null; /** Recognised by another window. */ unique?: string; /** Uncharted Waters: every read of each rumour. */ rumours?: string[][] } | null>(null);
@@ -736,8 +741,8 @@ onMounted(async () => {
         await openScreenRead({ lines: payload.lines, error: null, rumours: payload.rumours.rows }, payload.session, payload.rumours.sides);
         return;
       }
-      // Beta only (src/ritual): the Ritual's Favours window. A released version has none of it.
-      if (import.meta.env.DEV && payload.ritual) {
+      // The Ritual's Favours window (src/ritual), only with its option on.
+      if (payload.ritual) {
         const { showRitual } = await import("../ritual/show");
         if (revision === ocrRevision) await showRitual(payload.ritual, payload.session, settings.value);
         return;
@@ -773,7 +778,7 @@ onMounted(async () => {
       showScreenRead(payload.read, payload.session);
     }),
   );
-  if (import.meta.env.DEV) unlisteners.push(await (await import("../ritual/show")).prepareRitual(() => settings.value));
+  unlisteners.push(await prepareRitual(() => settings.value));
   // The first press as fast as the next ones: the modifiers are made ready in small steps, once the start is over.
   let readyTimer = 0;
   const stopReady = watch(
@@ -860,6 +865,7 @@ onMounted(async () => {
         error.value = item.value ? null : t(failed || "This text is not a Path of Exile 2 item.");
         tradeMode.value = payload.trade === "panel" && !!item.value && (tradeable.value || !!market.value);
         // A waystone or tablet copied with the mod check: the map check first.
+        stashView.value = false;
         mapView.value = isMap.value && payload.trade !== "panel" && payload.trade !== "site" && payload.trade !== "craft" && payload.trade !== "advanced";
         compareNow.value = payload.trade === "compare";
         craftView.value = payload.trade === "craft";
@@ -1114,9 +1120,10 @@ async function closeScreenRead() {
   onLayout();
 }
 
-/** The tabs of a waystone or tablet: map check, crafting (the mods view) or price. */
-async function showTab(tab: "map" | "craft" | "price") {
-  mapView.value = tab === "map";
+/** The tabs of a waystone or tablet: map check, stash search, crafting (the mods view) or price. */
+async function showTab(tab: "map" | "stash" | "craft" | "price") {
+  mapView.value = tab === "map" || tab === "stash";
+  stashView.value = tab === "stash";
   await leaveAdvanced();
   tradeMode.value = tab === "price";
   await nextTick();
@@ -1254,8 +1261,10 @@ async function searchTrade() {
     <template v-if="!notice?.alone">
     <p v-if="error" class="error">{{ error }}</p>
     <nav v-if="isMap && !screenRead" class="tabs">
-      <button :class="{ active: mapView && !advancedView }" @click="showTab('map')">{{ t("Map check") }}</button>
+      <button :class="{ active: mapView && !stashView && !advancedView }" @click="showTab('map')">{{ t("Map check") }}</button>
       <button :class="{ active: !mapView && !tradeMode && !advancedView }" @click="showTab('craft')">{{ t("Crafting") }}</button>
+      <!-- Third: two lines of two in a narrow overlay, whatever the theme. -->
+      <button v-if="isWaystone" :class="{ active: mapView && stashView && !advancedView }" @click="showTab('stash')">{{ t("Stash search") }}</button>
       <button v-if="tradeable" :class="{ active: !mapView && tradeMode && !advancedView }" @click="showTab('price')">{{ t("Price") }}</button>
     </nav>
     <ExpeditionView v-if="screenRead?.rumours" :rows="screenRead.rumours" :edits="settings?.expedition" :back="!!item" @back="closeScreenRead" @layout="onLayout" />
@@ -1290,6 +1299,7 @@ async function searchTrade() {
       @back="leaveAdvanced"
       @layout="onLayout"
     />
+    <StashSearch v-else-if="item && isWaystone && mapView && stashView && settings" :check="settings.mapCheck" :game="item.language" @layout="onLayout" />
     <MapCheckView
       v-else-if="item && isMap && mapView && settings"
       :item="item"
@@ -1410,6 +1420,8 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 /* A narrow overlay: the tabs wrap before the buttons. */
 .tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0 var(--actions-room, 8.4rem) 0.5rem 0; }
 .tabs { min-height: 2.3em; align-items: center; margin-bottom: 0.3em; padding-left: 0.3em; }
+/* Above the header, whose dark edge would hide the foot of a second line of tabs. */
+.tabs { position: relative; z-index: 3; }
 .recording {
   position: absolute; top: 5px; left: 5px; z-index: 5; width: 9px; height: 9px; border-radius: 50%;
   background: var(--rec); box-shadow: 0 0 0 2px var(--lead-solid); pointer-events: none;

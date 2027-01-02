@@ -64,6 +64,13 @@ describe("the game's tooltip, checked against the data", () => {
       // "Striking" is a prefix's name too, but no base is just "Spear".
       expect(baseOf(magic("Striking Spear of Legend"), mods)).toBe("Striking Spear");
     });
+    it("lights the label of both modifiers of an amulet, and no line, when the user marked neither", () => {
+      const amulet = (rarity: string, tier = 2) => tooltipMarks(magic("Zaffre Stellar Amulet of Raiding", [one("+165(165-179) to maximum Mana", 2), one(rarity, tier)]), mods, undefined, COLORS);
+      expect(amulet("14(11-14)% increased Rarity of Items found")).toMatchObject({ known: 2, missed: [], lines: [], labels: [{ color: "#ffc53d" }, { color: "#ffc53d" }] });
+      // The range of another tier, or cut short: no label rather than a wrong one.
+      for (const text of ["14(11-15)% increased Rarity of Items found", "14(1114)% increased Rarity of Items found", "% increased Rarity of Items found"]) expect(amulet(text)).toMatchObject({ known: 1, missed: [2] });
+      expect(amulet("14(11-14)% increased Rarity of Items found", 3).missed).toEqual([3]);
+    });
     it("takes none when something in the name isn't known", () => {
       expect(baseOf(magic("Wobbly Mortuary Sword of Celebration"), mods)).toBeUndefined();
       expect(baseOf(magic("Mortuary Sword of Nothing at All"), mods)).toBeUndefined();

@@ -88,6 +88,12 @@ const features = computed<Feature[]>(() => {
       text: "A waystone or tablet copied with the mod check: mark its modifiers brick, dangerous or wanted for your build. Its own stats, such as item rarity or revives, can be marked by their value (off by default).",
     },
     {
+      icon: "search",
+      name: "Stash search",
+      noKey: true,
+      text: "From your map check rules, a short text to copy with one button and paste in the search box of your stash: the waystones that suit your build light up. What can't fit is named. For the game in English. The developer tried it in the game, in English, and it seems to work: your feedback is welcome.",
+    },
+    {
       icon: "map",
       name: "Expedition",
       key: s?.screenRead ? keys?.screenRead : undefined,
@@ -99,6 +105,13 @@ const features = computed<Feature[]>(() => {
       name: "Screen read",
       key: keys?.screenRead,
       text: "On the Runeshape tome, each rune's price, and what sellers ask for a gem when you click its label. In your Currency tab, what each stack is worth. At the Well of Souls, the tier of each option, and the whole list of modifiers of Heart of the Well. Experimental: it reads the screen (Windows OCR) and may miss or misread a line.",
+    },
+    {
+      icon: "eye",
+      name: "Ritual rewards",
+      key: s?.screenRead ? keys?.screenRead : undefined,
+      noKey: !s?.screenRead,
+      text: "Work in progress, off by default: on the Ritual's Favours window, the screen read key writes the price of the rewards it recognises by their pictures. “?” means that it isn't sure. Those pictures come from GGG's server, only once you press Download: GGG has not approved this, so read the warning first. Turn it on in Options → Experimental. It may not work for you: your feedback is welcome on Discord.",
     },
     {
       icon: "eye",

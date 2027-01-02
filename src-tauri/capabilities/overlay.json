@@ -30,6 +30,7 @@
     "allow-report-crash",
     "allow-log-message",
     "allow-get-settings",
+    "allow-copy-stash-search",
     "allow-save-settings",
     "allow-supporter-status",
     "allow-debug-status",

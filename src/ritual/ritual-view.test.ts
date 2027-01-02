@@ -65,7 +65,7 @@ const option = () => mount(RitualSettings, { settings: SETTINGS });
 it("ticking asks first: nothing is downloaded before Download, and Cancel leaves it unticked", async () => {
   const root = await option();
   await click(root.all("input")[0]!);
-  expect(root.text).toContain("GGG has not agreed to this.");
+  expect(root.text).toContain("GGG has not agreed to this, and it is a grey area");
   await click(button(root, "Cancel"));
   expect(root.text).not.toContain("GGG has not agreed");
   expect(calls()).toEqual([]);

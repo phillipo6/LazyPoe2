@@ -1,7 +1,30 @@
 # Changelog
-## Beta only, not released
+## 0.3.65
 
-- Ritual rewards (Options → Experimental, off at first): on the Favours window, the screen read key writes the price at the bottom of each reward, with the best one and those to check in a small column. Rewards are recognised by pictures downloaded from GGG's server after a clear message, a progress bar and a Redownload button. GGG hasn't agreed to this: a test and the release script keep all of it out of a released version.
+**Stash search: your map check rules as a text for your stash**
+
+- New: **Stash search**, in the main window and beside the map check of a waystone. It turns the rules of your build profile (brick, dangerous, good, and limits by value) into a short text. **Copy the text**, click the search box of your stash, press Ctrl + V: the game lights up the waystones that suit you. LazyPoe2 never types or clicks in the game.
+- The game takes 250 characters at most. Brick lines go first, then dangerous, then good, and each rule that doesn't fit is named on screen. Rules that contradict each other are pointed out too.
+- For waystones only, with the game in English for now: in another language, it says so and gives no text. An unidentified waystone can light up, as its modifiers can't be read yet.
+- The developer tried it in the game, in English, and it seems to work. Check a few waystones before you trust it, and tell us what you see.
+
+**Colours with Alt**
+
+- Fixed: in a game smaller than 1440p (1080p, for one), a modifier such as "14(11-14)% increased Rarity of Items found" could stay without its colours, its tier label included, because the "-" of its range is only one pixel high there. A number that isn't read for certain still gets no colour.
+
+**Ritual rewards: work in progress, off by default**
+
+- New, in **Options → Experimental → Ritual rewards**: on the Ritual's Favours window, the screen read key writes the price at the bottom of each reward it recognises by its picture. A small column names the best one and those to check.
+- It may not work for you, or may not name every item: "?" means that it isn't sure. It needs the game in English, and was only tried in the game on one screen. Your feedback is welcome on [Discord](https://discord.gg/97XVhFRtr5).
+- **It is a grey area.** LazyPoe2 then downloads about 1,100 pictures that belong to GGG: about 15 MB, made smaller and kept on your PC (about 5 MB). GGG has not approved this. Its Terms of Use forbid automated access and copying without its written approval, and a use that breaks its rules can lead to sanctions on accounts. You decide.
+- We have no approval from GGG. It publishes no procedure to ask for this kind of use, and says that it can't process new applications at the moment.
+- Nothing is downloaded before you press **Download**, under that warning. Until then the Favours window isn't looked for and no price is asked for it. The download shows its progress, can be cancelled, and goes on where it stopped. **Redownload** gets the list and the pictures again when the game adds items; turning the option off can delete them.
+- These pictures aren't in the installer: we don't redistribute them ourselves, and the installer stays small (about 7 MB instead of 12) for everyone who doesn't use the option. That doesn't make the download approved.
+- This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+**Installation**
+
+- README, FAQ: "Error opening file for writing" means that the chosen folder needs administrator rights. Keep the folder the installer proposes.
 
 ## 0.3.64
 

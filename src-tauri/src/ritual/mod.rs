@@ -1,7 +1,6 @@
-//! Prices of the Ritual's rewards ("Favours" window), with the screen read key. BETA ONLY: GGG hasn't agreed to
-//! this use of its pictures. This whole module, its commands and its options exist in the development build alone:
-//! everything that names it is under `#[cfg(debug_assertions)]` (build.rs for the permissions, `import.meta.env.DEV`
-//! in src/), and src/ritual/release.test.ts checks it.
+//! Prices of the Ritual's rewards ("Favours" window), with the screen read key. Work in progress, OFF until the
+//! user chooses it: GGG hasn't agreed to this use of its pictures, and the option says so before its Download button
+//! (src/ritual/RitualSettings.vue). Until then no picture is asked, and the window isn't looked for.
 //!
 //! One capture for one key press, the one of the screen read (lib.rs). Nothing is sent to the game, nothing
 //! drawn over it can be clicked. What is chosen here stays in a folder of its own, not in the settings.
@@ -10,7 +9,7 @@ mod pictures;
 mod reader;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -65,8 +64,12 @@ pub struct Status {
     folder: String,
 }
 
+/// Off until the user chose it: this file is written by `set_on` alone.
+fn chosen(dir: &Path) -> bool {
+    dir.join("on").exists()
+}
 fn is_on(app: &AppHandle) -> bool {
-    dir(app).is_ok_and(|d| d.join("on").exists())
+    dir(app).is_ok_and(|d| chosen(&d))
 }
 
 fn set_on(app: &AppHandle, on: bool) -> Result<(), String> {
@@ -97,7 +100,10 @@ fn status(app: &AppHandle) -> Status {
     let job = lock(&JOB).clone().map(|job| Job { wait: waiting(), ..job });
     let running = job.as_ref().is_some_and(|j| j.running);
     let unfinished = if running { None } else { pictures::unfinished(&folder) };
-    Status { on: is_on(app), set: loaded(app).map(|l| l.0.clone()), job, unfinished, folder: folder.display().to_string() }
+    let on = is_on(app);
+    // Off: what is kept is only described, the pictures stay on the disk.
+    let set = if on { loaded(app).map(|l| l.0.clone()) } else { pictures::about(&folder) };
+    Status { on, set, job, unfinished, folder: folder.display().to_string() }
 }
 
 fn tell(app: &AppHandle) {
@@ -191,14 +197,17 @@ pub fn ritual_cancel(app: AppHandle) -> Result<Status, String> {
 #[tauri::command]
 pub fn ritual_turn(app: AppHandle, on: bool, delete: bool) -> Result<Status, String> {
     if on && loaded(&app).is_none() {
+        // Missing or damaged: they are asked for again.
+        let _ = pictures::delete(&dir(&app)?);
+        tell(&app);
         return Err("The pictures aren't there.".into());
     }
     set_on(&app, on)?;
     if !on {
         TURN.fetch_add(1, Ordering::SeqCst);
         *lock(&JOB) = None;
+        *lock(&LOADED) = None;
         if delete {
-            *lock(&LOADED) = None;
             pictures::delete(&dir(&app)?)?;
         }
     }
@@ -211,7 +220,7 @@ pub fn ritual_turn(app: AppHandle, on: bool, delete: bool) -> Result<Status, Str
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Favours {
-    /// "ready", "off" or "missing" (its pictures).
+    /// "ready" or "missing" (its pictures).
     state: &'static str,
     /// Right side and top of the grid, and its cells, in screen pixels.
     right: i32,
@@ -221,17 +230,20 @@ pub struct Favours {
     rewards: Vec<Reward>,
 }
 
-/// The Favours window in the image of a screen read, and its rewards. None: another screen, read as usual.
+/// The Favours window in the image of a screen read, and its rewards. None: another screen, read as usual, or the
+/// option is off: then the window isn't even looked for.
 pub fn favours(app: &AppHandle, image: &Image, lines: &[Line], origin: (i32, i32)) -> Option<Favours> {
+    if !is_on(app) {
+        return None;
+    }
     let start = Instant::now();
     let grid = reader::window(image, lines, origin)?;
-    let on = is_on(app);
-    let set = on.then(|| loaded(app)).flatten();
+    let set = loaded(app);
     let rewards = set.as_ref().map(|s| reader::rewards(image, &grid, &s.1, origin)).unwrap_or_default();
     crate::log::line(format!("Ritual: {} rewards, {} named, in {} ms.", rewards.len(), rewards.iter().filter(|r| r.name.is_some()).count(), start.elapsed().as_millis()));
     crate::debug::line(format!("[ritual] likeness and lead: {}", rewards.iter().map(|r| format!("{:.2}/{:.2}", r.score, r.lead)).collect::<Vec<_>>().join(" ")));
     Some(Favours {
-        state: if !on { "off" } else if set.is_none() { "missing" } else { "ready" },
+        state: if set.is_none() { "missing" } else { "ready" },
         right: grid.right() + origin.0,
         top: grid.y as i32 + origin.1,
         bottom: grid.bottom() + origin.1,

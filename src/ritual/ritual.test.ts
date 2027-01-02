@@ -3,7 +3,7 @@ import type { Favours, Known, Quote, Reward } from "./ritual";
 
 vi.stubGlobal("window", { addEventListener: () => {} });
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
-const { ritualLayer, progressText, setText, waitText, WORDS } = await import("./ritual");
+const { ritualLayer, progressText, setText, waitText } = await import("./ritual");
 
 const quote = (value: number, more: Partial<Quote> = {}): Quote => ({ base: "Base", value, listings: 50, corrupted: false, wide: false, ...more });
 // In divines, as a trade league: 1 div = 100 ex.
@@ -58,22 +58,14 @@ describe("the prices of the Ritual's rewards", () => {
     expect(layer([reward("Omen of A", "omen")], { units: ["chaos"] }).bands[0]!.text).toBe("12 ex");
   });
 
-  it("off, or without its pictures: one line, no band", () => {
-    for (const state of ["off", "missing"] as const) {
-      const { bands, cases, line } = layer([], {}, state);
-      expect([bands, cases]).toEqual([[], []]);
-      expect(line).toContain("Options → Experimental");
-    }
+  it("without its pictures: one line, no band", () => {
+    const { bands, cases, line } = layer([], {}, "missing");
+    expect([bands, cases]).toEqual([[], []]);
+    expect(line).toContain("Options → Experimental");
   });
 });
 
-it("the option's words: the measured weight, the server, and GGG's own sentence", () => {
-  expect(WORDS.what).toMatch(/1,100 pictures.*15 MB.*web\.poecdn\.com/);
-  expect(WORDS.where).toMatch(/about 5 MB/);
-  expect(WORDS.position).toContain("Under no circumstances, without the prior written approval of Grinding Gear Games, may you:");
-  expect(WORDS.position).toMatch(/Utilise any automated software or ‘bots’ in relation to your access or use of the Website, Materials or Services\./);
-  expect(WORDS.position).toContain("Adapt, reproduce, store, distribute […] any part of the Website, Materials or Services other than in accordance with the Licence.");
-  expect(WORDS.notice).toBe("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.");
+it("how far the download is, and what is kept", () => {
   expect(progressText({ done: 312, total: 1109, bytes: 4_160_000 })).toBe("312 of 1,109 pictures · 4.2 MB received");
   expect(progressText({ done: 0, total: 0, bytes: 0 })).toMatch(/list/);
   expect(setText({ at: 1798700400, count: 1109, bytes: 5_104_766 })).toMatch(/^1,109 pictures, downloaded on 31 December 2026, 5\.1 MB/);

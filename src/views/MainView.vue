@@ -17,6 +17,7 @@ import HelpGuide from "../components/HelpGuide.vue";
 import HelpPage from "../components/HelpPage.vue";
 import NotepadPanel from "../components/NotepadPanel.vue";
 import { createPlayedReturn } from "../wealth/played-return";
+import StashSearch from "../components/StashSearch.vue";
 import WealthPanel from "../components/WealthPanel.vue";
 import SpanishNote from "../components/SpanishNote.vue";
 import SetupView from "../components/SetupView.vue";
@@ -65,6 +66,13 @@ const playedReturn = createPlayedReturn(
 );
 watch([wealthOpen, optionsOpen, helpOpen], () => playedReturn.cancel(), { flush: "sync" });
 const notepadOpen = ref(false);
+/** The text for the stash's search box, from the map check's rules. */
+const stashOpen = ref(false);
+function openStash() {
+  openedFrom = null;
+  optionsOpen.value = helpOpen.value = wealthOpen.value = notepadOpen.value = false;
+  stashOpen.value = true;
+}
 /** The note to open for editing (double-click on a screen note); `seq` refocuses the same note again. */
 const noteToEdit = ref<{ id: number; seq: number }>();
 function openNotepad(event?: { payload?: unknown }) {
@@ -78,8 +86,9 @@ function openNotepad(event?: { payload?: unknown }) {
   notepadOpen.value = true;
 }
 watch([optionsOpen, helpOpen, wealthOpen], (views) => { if (views.some(Boolean)) notepadOpen.value = false; });
+watch([optionsOpen, helpOpen, wealthOpen, notepadOpen], (views) => { if (views.some(Boolean)) stashOpen.value = false; });
 /** The first setup: in the place of the main page, until it is over. */
-const setup = useFirstSetup(settings, () => optionsOpen.value || helpOpen.value || wealthOpen.value || notepadOpen.value);
+const setup = useFirstSetup(settings, () => optionsOpen.value || helpOpen.value || wealthOpen.value || notepadOpen.value || stashOpen.value);
 const { open: setupOpen, shown: setupShown, reopened: setupReopened, place: setupPlace } = setup;
 watch(setupShown, (on) => (spanishNoteHeld.value = on));
 // Left for the options, one opened from there is over.
@@ -178,6 +187,7 @@ function dismissMainView(byCross = false) {
   }
   playedReturn.cancel();
   notepadOpen.value = false;
+  stashOpen.value = false;
   // Clear the return route first: closing must never reopen an overlay.
   openedFrom = null;
   optionsOpen.value = false;
@@ -249,21 +259,23 @@ onUnmounted(() => {
     @pinned="(on) => (pinned = on)"
     :options-open="optionsOpen"
     :help-open="helpOpen"
-    :back-open="wealthOpen || notepadOpen"
+    :back-open="wealthOpen || notepadOpen || stashOpen"
     :setup-open="setupOpen"
     :staying="setupShown"
     @toggle-options="optionsOpen = !optionsOpen; enterCode = false"
     @toggle-help="helpOpen = !helpOpen"
-    @back="wealthOpen = false; notepadOpen = false"
+    @back="wealthOpen = false; notepadOpen = false; stashOpen = false"
   />
   <SetupView v-if="setupShown && settings" v-model:place="setupPlace" :settings="settings" :again="setupReopened" @saved="settings = $event" @end="endSetup" />
   <main v-else class="container">
-    <!-- Wealth and Notepad are left through the title bar's back arrow, so their buttons only show elsewhere. -->
-    <template v-if="!wealthOpen && !notepadOpen">
+    <!-- Wealth, Notepad and Stash search are left through the title bar's back arrow, so their buttons only show elsewhere. -->
+    <template v-if="!wealthOpen && !notepadOpen && !stashOpen">
     <button class="wealth-access" @click="wealthOpen = true; optionsOpen = false; helpOpen = false"><AppIcon name="vault" /> {{ t("Wealth") }}</button>
     <button class="wealth-access" @click="openNotepad()"><AppIcon name="notebook-pen" /> {{ t("Notepad") }}</button>
+    <button class="wealth-access" @click="openStash()"><AppIcon name="search" /> {{ t("Stash search") }}</button>
     </template>
     <NotepadPanel v-if="notepadOpen && settings" :settings="settings" :focus-note="noteToEdit" @saved="settings = $event" />
+    <StashSearch v-else-if="stashOpen && settings" :check="settings.mapCheck" :game="item?.language" />
     <WealthPanel v-else-if="wealthOpen" :settings="settings" :pinned="pinned" @played-sending="playedReturn.begin()" @played-finished="playedReturn.finish()" @chat-options="optionsSearch = { text: t('Send /played') }; optionsOpen = true" />
     <template v-else>
     <div v-if="debugState.recording" class="note-bad recording-banner">
