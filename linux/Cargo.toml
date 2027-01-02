@@ -12,7 +12,7 @@ edition = "2024"
 build = "../src-tauri/build.rs"
 default-run = "lazy-poe2"
 # Kept as upstream's by sync.mjs.
-version = "0.3.64"
+version = "0.3.65"
 
 [lib]
 name = "lazy_poe2_lib"
